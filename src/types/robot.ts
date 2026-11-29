@@ -5,7 +5,7 @@ export interface Robot {
   y: number;
   yaw?: number;
   battery: number;
-  status: 'Idle' | 'Moving' | 'SwappingBattery' | 'Error' | 'Offline';
+  status: 'Idle' | 'Moving' | 'Arrived' | 'LowBatteryWaitingSwap' | 'SwappingBattery' | 'Maintenance' | 'EmergencyStopped' | 'Error' | 'Offline';
   currentAreaId?: string;
   destination?: string;
   timestamp?: string;

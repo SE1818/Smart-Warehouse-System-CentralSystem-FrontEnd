@@ -16,9 +16,9 @@ export const resolvePortalBaseUrl = (): string => {
     }
   }
 
-  let envUrl = (import.meta.env.VITE_API_GATEWAY_URL || import.meta.env.VITE_API_BASE_URL || '').trim();
-  if (!envUrl || envUrl.includes('triage-scarcity-prancing.ngrok-free.dev') || envUrl.includes('briar-snoring-submerge.ngrok-free.dev') || envUrl.includes('trycloudflare.com')) {
-    envUrl = 'https://stereo-gravity-humbly.ngrok-free.dev/api/v1';
+  const envUrl = (import.meta.env.VITE_API_GATEWAY_URL || import.meta.env.VITE_API_BASE_URL || '').trim();
+  if (!envUrl) {
+    return '/api/v1';
   }
 
   const cleanUrl = envUrl.replace(/\/+$/, '');
@@ -288,21 +288,21 @@ function mapRobotDtoToFleetAMR(dto: any, tenantSlug?: string, tenantName?: strin
     branch: dto.branch || 'Chi nhánh Chính',
     code: dto.code || dto.name || `AMR-${dto.id?.toString().slice(0, 4) || 'V01'}`,
     name: dto.name || `Robot AMR ${dto.code || ''}`,
-    model: dto.model || 'VORA Agile 3-Tray SLAM',
+    model: dto.model || 'VORA 2-Tray AMR',
     status: normalizedStatus,
-    battery: typeof dto.batteryLevel === 'number' ? dto.batteryLevel : (dto.battery || 100),
-    rssi: dto.rssi || '-42 dBm',
-    pingMs: dto.pingMs || 14,
-    lastHeartbeat: dto.lastHeartbeat || 'Vừa xong',
-    firmware: dto.firmware || 'v2.4.2',
-    currentLocation: dto.currentLocation || (dto.x ? `Tọa độ (${dto.x}, ${dto.y})` : 'Trạm Chờ Bếp'),
+    battery: typeof dto.batteryLevel === 'number' ? dto.batteryLevel : (typeof dto.battery === 'number' ? dto.battery : 0),
+    rssi: dto.rssi || '',
+    pingMs: typeof dto.pingMs === 'number' ? dto.pingMs : 0,
+    lastHeartbeat: dto.lastHeartbeat || '',
+    firmware: dto.firmware || '',
+    currentLocation: dto.currentLocation || (typeof dto.x === 'number' ? `Tọa độ (${dto.x}, ${dto.y})` : 'Trạm Chờ Bếp'),
     targetTable: dto.targetTable || (normalizedStatus === 'SwappingBattery' ? 'Trạm Thay Pin (ST_BATTERY_RACK)' : 'Sẵn sàng'),
     trays: Array.isArray(dto.trays) ? dto.trays : [],
     totalTripsToday: dto.totalTripsToday || 0,
-    speed: dto.speed || (normalizedStatus === 'Delivering' ? '1.2 m/s' : '0.0 m/s'),
-    payloadKg: dto.payloadKg || 0,
-    maxPayloadKg: dto.maxPayloadKg || 40,
-    lidarStatus: dto.lidarStatus || 'LiDAR 2D SLAM 20Hz OK',
+    speed: dto.speed || '0.0 m/s',
+    payloadKg: typeof dto.payloadKg === 'number' ? dto.payloadKg : 0,
+    maxPayloadKg: typeof dto.maxPayloadKg === 'number' ? dto.maxPayloadKg : 0,
+    lidarStatus: dto.lidarStatus || '',
     worldX: typeof dto.worldX === 'number' ? dto.worldX : typeof dto.x === 'number' ? dto.x : undefined,
     worldY: typeof dto.worldY === 'number' ? dto.worldY : typeof dto.y === 'number' ? dto.y : undefined,
     yaw: typeof dto.yaw === 'number' ? dto.yaw : typeof dto.theta === 'number' ? dto.theta : undefined,
@@ -330,8 +330,7 @@ export const fleetService = {
       (window.location.port === '3200' ||
         window.location.hostname?.endsWith('.local') ||
         window.location.hostname === 'localhost' ||
-        window.location.hostname === '127.0.0.1' ||
-        window.location.hostname === '192.168.1.7');
+        window.location.hostname === '127.0.0.1');
 
     if (isEdgeHost) {
       try {
@@ -391,19 +390,42 @@ export const fleetService = {
     return [];
   },
 
-  updateRobotStatus: async (robotId: string, payload: { status: string; targetTable?: string } | string): Promise<boolean> => {
+  requestBatterySwap: async (robotId: string): Promise<boolean> => {
     try {
-      const data = typeof payload === 'string' ? { status: payload } : payload;
-      await portalClient.patch(`/robots/${robotId}/status`, data);
+      await portalClient.post(`/robots/battery-packs/${robotId}/request-swap`);
       return true;
     } catch {
-      try {
-        const action = typeof payload === 'string' ? payload : payload.status;
-        await portalClient.post(`/robots/${robotId}/command`, { action });
+      return false;
+    }
+  },
+
+  executeHotSwap: async (robotId: string, newBatteryPackId?: string): Promise<boolean> => {
+    try {
+      await portalClient.post(`/robots/battery-packs/${robotId}/hot-swap`, {
+        newBatteryPackId: newBatteryPackId || '00000000-0000-0000-0000-000000000000',
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  updateRobotStatus: async (robotId: string, payload: { status: string; targetTable?: string } | string): Promise<boolean> => {
+    try {
+      const nextStatus = typeof payload === 'string' ? payload : payload.status;
+      if (nextStatus === 'LowBatteryWaitingSwap' || nextStatus === 'SwappingBattery') {
+        await portalClient.post(`/robots/battery-packs/${robotId}/request-swap`);
         return true;
-      } catch {
-        return false;
       }
+      const existing = await portalClient.get(`/robots/${robotId}`);
+      if (!existing.data) return false;
+      await portalClient.put(`/robots/${robotId}`, {
+        ...existing.data,
+        status: nextStatus,
+      });
+      return true;
+    } catch {
+      return false;
     }
   },
 };
@@ -455,37 +477,45 @@ export const missionService = {
   },
 
   createMission: async (data: { title: string; destination: string; robotId: string; priority?: string }): Promise<MissionItem> => {
-    const res = await portalClient.post('/tasks', data);
-    if (res.data) {
+    const priorityNum = data.priority === 'Cao' || data.priority === 'High' ? 1 : 2;
+    const res = await portalClient.post('/tasks/sequence/start', {
+      robotId: data.robotId && /^[0-9a-f-]{36}$/i.test(data.robotId) ? data.robotId : undefined,
+      fromStationId: '00000000-0000-0000-0000-000000000000',
+      trayAssignments: [
+        {
+          cargoLevel: 1,
+          destinationTableNo: data.destination,
+          priority: priorityNum,
+        },
+      ],
+    });
+    const firstTask = res.data?.createdTasks?.[0];
+    if (res.data?.success && firstTask) {
       return {
-        id: typeof res.data.id === 'string' && res.data.id.startsWith('MQ-') ? res.data.id : `MQ-${res.data.id ?? ''}`,
+        id: firstTask.id,
         title: data.title,
-        assignedTo: data.robotId,
+        assignedTo: res.data.robotName || data.robotId,
         priority: (data.priority as MissionItem['priority']) || 'Cao',
         destination: data.destination,
         status: 'running',
-        eta: res.data.eta || '1-2 phút',
+        eta: '1-2 phút',
       };
     }
-    throw new Error('Không thể tạo nhiệm vụ điều phối qua máy chủ.');
+    throw new Error(res.data?.message || 'Không thể tạo nhiệm vụ điều phối qua máy chủ.');
   },
 
   cancelMission: async (id: string): Promise<boolean> => {
     try {
-      await portalClient.post(`/tasks/${id}/cancel`);
+      await portalClient.delete(`/tasks/${id}/cancel`);
       return true;
     } catch {
       return false;
     }
   },
 
-  prioritizeMission: async (id: string): Promise<boolean> => {
-    try {
-      await portalClient.post(`/tasks/${id}/priority`, { priority: 'High' });
-      return true;
-    } catch {
-      return false;
-    }
+  prioritizeMission: async (_id: string): Promise<boolean> => {
+    // Backend does not expose a mid-flight priority mutation endpoint; fail honestly instead of 404.
+    return false;
   },
 };
 

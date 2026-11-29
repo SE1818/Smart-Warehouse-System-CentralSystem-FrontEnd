@@ -13,8 +13,20 @@ export function normalizeRobotStatus(status?: string | null): Robot['status'] {
     case 'delivering':
     case 'intransit':
       return 'Moving';
+    case 'arrived':
+    case 'waitingattable':
+      return 'Arrived';
+    case 'lowbatterywaitingswap':
+    case 'lowbattery':
+      return 'LowBatteryWaitingSwap';
     case 'swappingbattery':
+    case 'charging':
       return 'SwappingBattery';
+    case 'maintenance':
+      return 'Maintenance';
+    case 'emergencystopped':
+    case 'estop':
+      return 'EmergencyStopped';
     case 'error':
     case 'fault':
       return 'Error';

@@ -789,7 +789,11 @@ export const AdminTechnicalPage: React.FC = () => {
 
   // Action: Send to Battery Swap Rack
   const handleSendToDock = async (robotId: string) => {
-    await fleetService.updateRobotStatus(robotId, { status: 'SwappingBattery' as any });
+    const ok = await fleetService.requestBatterySwap(robotId);
+    if (!ok) {
+      showToast(`Không thể gửi lệnh thay pin cho ${robotId}. Vui lòng thử lại.`, 'warning');
+      return;
+    }
     setAmrNodes((prev) =>
       prev.map((n) =>
         n.id === robotId
@@ -805,7 +809,11 @@ export const AdminTechnicalPage: React.FC = () => {
   const handlePauseAmr = async (robotId: string) => {
     const target = amrNodes.find((n) => n.id === robotId);
     const nextStatus = target?.status === 'Idle' ? 'Delivering' : 'Idle';
-    await fleetService.updateRobotStatus(robotId, { status: nextStatus as any });
+    const ok = await fleetService.updateRobotStatus(robotId, { status: nextStatus as any });
+    if (!ok) {
+      showToast(`Không thể cập nhật trạng thái vận hành của ${robotId}. Vui lòng thử lại.`, 'warning');
+      return;
+    }
     setAmrNodes((prev) =>
       prev.map((n) =>
         n.id === robotId

@@ -1334,11 +1334,11 @@ export const StaffKdsPage: React.FC = () => {
     };
 
   // SMART AUTO-SELECT ALGORITHM:
-  // 1. Filter robots with status 'idle' and battery >= 30%
+  // 1. Filter robots with status 'idle' and battery >= 20% (unified with Backend low-battery threshold)
   // 2. Prioritize robot with highest battery
   const autoSelectedRobot = useMemo(() => {
     const idleRobots = robots.filter(
-      (r) => (r.status === "Idle" || !r.status) && (r.battery >= 30 || r.battery === undefined),
+      (r) => (r.status === "Idle" || !r.status) && (r.battery >= 20 || r.battery === undefined),
     );
     if (idleRobots.length > 0) {
       return [...idleRobots].sort((a, b) => b.battery - a.battery)[0];
