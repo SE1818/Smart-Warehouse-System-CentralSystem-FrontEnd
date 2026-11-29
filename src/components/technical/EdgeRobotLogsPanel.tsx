@@ -21,11 +21,14 @@ import {
 } from 'lucide-react';
 import {
   edgeRobotLogsService,
-  type EdgeRobotLogsPayload,
+  type EdgeRobotLogCategoryKey,
 } from '@/services/edgeRobotLogsService';
 import { useRobotStore } from '@/stores/robotStore';
 import { usePagination } from '@/hooks/usePagination';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { useCursorPagination } from '@/hooks/useCursorPagination';
 import { Pagination } from '@/components/common/Pagination';
+import { CursorPagination } from '@/components/common/CursorPagination';
 import { DeleteConfirmModal } from '@/components/common/DeleteConfirmModal';
 import type { FleetAMR } from '@/services/portalApi';
 
@@ -99,6 +102,26 @@ const getBadgeClass = (value?: string | null): string => {
   return 'bg-blue-50 text-blue-700 border-blue-200';
 };
 
+const EDGE_CATEGORY_MAP: Record<
+  Exclude<LogTabKey, 'liveStream'>,
+  Exclude<EdgeRobotLogCategoryKey, 'All'>
+> = {
+  transfer: 'Transfer',
+  command: 'Command',
+  tableTransfer: 'TableTransfer',
+  statusHistory: 'StatusHistory',
+  deviceResponse: 'DeviceResponse',
+};
+
+const KNOWN_STATUS_OPTIONS: Record<LogTabKey, string[]> = {
+  transfer: ['Completed', 'Success', 'Failed', 'Error'],
+  command: ['Executed', 'Success', 'Failed', 'Timeout', 'Rejected'],
+  tableTransfer: ['TableTransfer', 'Handover', 'Reroute'],
+  statusHistory: ['Pending', 'InProgress', 'Arrived', 'WaitingAtTable', 'Completed', 'Cancelled', 'Failed'],
+  deviceResponse: ['Idle', 'Moving', 'Delivering', 'Arrived', 'Completed', 'Fault', 'EmergencyStopped'],
+  liveStream: ['info', 'success', 'warning', 'error'],
+};
+
 export const EdgeRobotLogsPanel: React.FC<EdgeRobotLogsPanelProps> = ({
   robots,
   tenantSlug,
@@ -108,75 +131,75 @@ export const EdgeRobotLogsPanel: React.FC<EdgeRobotLogsPanelProps> = ({
   const [activeCategory, setActiveCategory] = useState<LogTabKey>('transfer');
   const [selectedRobotId, setSelectedRobotId] = useState<string>('all');
   const [search, setSearch] = useState<string>('');
+  const debouncedSearch = useDebouncedValue(search, 300);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
-  const [recordLimit, setRecordLimit] = useState<number>(30);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [fetchError, setFetchError] = useState<string | null>(null);
+  const [cursorPageSize, setCursorPageSize] = useState<number>(20);
   const [detailModal, setDetailModal] = useState<DetailModalState | null>(null);
   const [isClearConfirmOpen, setIsClearConfirmOpen] = useState<boolean>(false);
 
-  const [payload, setPayload] = useState<EdgeRobotLogsPayload>({
-    transferLogs: [],
-    commandLogs: [],
-    tableTransferLogs: [],
-    statusHistoryLogs: [],
-    deviceResponseLogs: [],
+  const isLiveStream = activeCategory === 'liveStream';
+
+  const fetchEdgeLogsCursor = useCallback(
+    async (cursor: string | null, signal: AbortSignal) => {
+      if (activeCategory === 'liveStream') {
+        return { items: [], nextCursor: null, hasMore: false };
+      }
+
+      const result = await edgeRobotLogsService.getEdgeRobotLogsCursor({
+        category: EDGE_CATEGORY_MAP[activeCategory],
+        robotId: selectedRobotId !== 'all' ? selectedRobotId : undefined,
+        status: statusFilter !== 'ALL' ? statusFilter : undefined,
+        search: debouncedSearch,
+        cursor,
+        pageSize: cursorPageSize,
+        signal,
+      });
+
+      const { payload } = result;
+      const rows =
+        activeCategory === 'transfer'
+          ? payload.transferLogs
+          : activeCategory === 'command'
+            ? payload.commandLogs
+            : activeCategory === 'tableTransfer'
+              ? payload.tableTransferLogs
+              : activeCategory === 'statusHistory'
+                ? payload.statusHistoryLogs
+                : payload.deviceResponseLogs;
+
+      return {
+        items: rows,
+        nextCursor: result.nextCursor,
+        hasMore: result.hasMore,
+      };
+    },
+    [activeCategory, selectedRobotId, statusFilter, debouncedSearch, cursorPageSize]
+  );
+
+  const edgeCursorPagination = useCursorPagination<any>({
+    fetcher: fetchEdgeLogsCursor,
+    resetKey: JSON.stringify([activeCategory, selectedRobotId, statusFilter, debouncedSearch, cursorPageSize]),
+    enabled: !isLiveStream,
   });
 
   const loadEdgeLogs = useCallback(async () => {
-    if (activeCategory === 'liveStream') {
-      setLoading(false);
-      return;
-    }
-
-    const categoryMap: Record<Exclude<LogTabKey, 'liveStream'>, 'Transfer' | 'Command' | 'TableTransfer' | 'StatusHistory' | 'DeviceResponse'> = {
-      transfer: 'Transfer',
-      command: 'Command',
-      tableTransfer: 'TableTransfer',
-      statusHistory: 'StatusHistory',
-      deviceResponse: 'DeviceResponse',
-    };
-
-    setLoading(true);
-    setFetchError(null);
-    try {
-      const result = await edgeRobotLogsService.getEdgeRobotLogs({
-        category: categoryMap[activeCategory],
-        robotId: selectedRobotId !== 'all' ? selectedRobotId : undefined,
-        limit: recordLimit,
-      });
-      setPayload((prev) => ({
-        ...prev,
-        ...(activeCategory === 'transfer' ? { transferLogs: result.data.transferLogs } : {}),
-        ...(activeCategory === 'command' ? { commandLogs: result.data.commandLogs } : {}),
-        ...(activeCategory === 'tableTransfer' ? { tableTransferLogs: result.data.tableTransferLogs } : {}),
-        ...(activeCategory === 'statusHistory' ? { statusHistoryLogs: result.data.statusHistoryLogs } : {}),
-        ...(activeCategory === 'deviceResponse' ? { deviceResponseLogs: result.data.deviceResponseLogs } : {}),
-      }));
-      if (result.error) {
-        setFetchError(result.error);
-      }
-    } catch {
-      setFetchError('Không thể tải nhật ký robot tại trạm lúc này. Vui lòng thử lại sau.');
-    } finally {
-      setLoading(false);
-    }
-  }, [activeCategory, selectedRobotId, recordLimit]);
-
-  useEffect(() => {
-    void loadEdgeLogs();
-  }, [loadEdgeLogs]);
+    if (isLiveStream) return;
+    await edgeCursorPagination.refresh({ silent: false });
+  }, [isLiveStream, edgeCursorPagination]);
 
   // Reset status filter when switching log category
   useEffect(() => {
     setStatusFilter('ALL');
   }, [activeCategory]);
 
+  const loading = !isLiveStream && edgeCursorPagination.isLoading;
+  const fetchError = !isLiveStream ? edgeCursorPagination.error : null;
+
   const categoryTabs: Array<{
     key: LogTabKey;
     label: string;
     description: string;
-    count: number;
+    count: number | null;
     icon: React.ComponentType<{ className?: string }>;
   }> = useMemo(
     () => [
@@ -184,35 +207,35 @@ export const EdgeRobotLogsPanel: React.FC<EdgeRobotLogsPanelProps> = ({
         key: 'transfer',
         label: 'Chuyến Giao Hàng',
         description: 'Nhật ký thực thi chuyến giao từ bếp đến bàn ăn',
-        count: payload.transferLogs.length,
+        count: activeCategory === 'transfer' ? edgeCursorPagination.items.length : null,
         icon: Navigation,
       },
       {
         key: 'command',
         label: 'Lệnh Điều Khiển',
         description: 'Nhật ký gửi và thực thi lệnh điều khiển robot',
-        count: payload.commandLogs.length,
+        count: activeCategory === 'command' ? edgeCursorPagination.items.length : null,
         icon: Terminal,
       },
       {
         key: 'tableTransfer',
         label: 'Bàn Giao & Chuyển Bàn',
         description: 'Nhật ký chuyển bàn và xác nhận bàn giao món',
-        count: payload.tableTransferLogs.length,
+        count: activeCategory === 'tableTransfer' ? edgeCursorPagination.items.length : null,
         icon: ArrowRightLeft,
       },
       {
         key: 'statusHistory',
         label: 'Lịch Sử Trạng Thái',
         description: 'Lịch sử chuyển đổi trạng thái từng nhiệm vụ',
-        count: payload.statusHistoryLogs.length,
+        count: activeCategory === 'statusHistory' ? edgeCursorPagination.items.length : null,
         icon: GitCommitHorizontal,
       },
       {
         key: 'deviceResponse',
         label: 'Phản Hồi Thiết Bị',
         description: 'Phản hồi tọa độ, mức pin và trạng thái từ robot',
-        count: payload.deviceResponseLogs.length,
+        count: activeCategory === 'deviceResponse' ? edgeCursorPagination.items.length : null,
         icon: Radio,
       },
       {
@@ -223,89 +246,49 @@ export const EdgeRobotLogsPanel: React.FC<EdgeRobotLogsPanelProps> = ({
         icon: Activity,
       },
     ],
-    [payload, liveLogs.length]
+    [activeCategory, edgeCursorPagination.items.length, liveLogs.length]
   );
 
   // Distinct status options for active tab
   const availableStatuses = useMemo(() => {
-    const set = new Set<string>();
-    if (activeCategory === 'transfer') {
-      payload.transferLogs.forEach((l) => l.statusResult && set.add(l.statusResult));
-    } else if (activeCategory === 'command') {
-      payload.commandLogs.forEach((l) => l.executionResult && set.add(l.executionResult));
-    } else if (activeCategory === 'tableTransfer') {
-      payload.tableTransferLogs.forEach((l) => l.reason && set.add(l.reason));
-    } else if (activeCategory === 'statusHistory') {
-      payload.statusHistoryLogs.forEach((l) => l.newStatus && set.add(l.newStatus));
-    } else if (activeCategory === 'deviceResponse') {
-      payload.deviceResponseLogs.forEach((l) => l.status && set.add(l.status));
-    } else if (activeCategory === 'liveStream') {
-      set.add('info');
-      set.add('success');
-      set.add('warning');
-      set.add('error');
+    const set = new Set<string>(KNOWN_STATUS_OPTIONS[activeCategory] || []);
+    if (!isLiveStream) {
+      edgeCursorPagination.items.forEach((item: any) => {
+        const val = item?.statusResult || item?.executionResult || item?.reason || item?.newStatus || item?.status;
+        if (typeof val === 'string' && val.trim()) {
+          set.add(val.trim());
+        }
+      });
     }
     return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [activeCategory, payload]);
+  }, [activeCategory, isLiveStream, edgeCursorPagination.items]);
 
-  // Filtered records for current tab
-  const filteredRows = useMemo(() => {
+  // Client-side filtering strictly for liveStream session log
+  const liveFilteredRows = useMemo(() => {
+    if (!isLiveStream) return [];
     const q = search.trim().toLowerCase();
     const matchesStatus = (val?: string | null) =>
       statusFilter === 'ALL' || (val || '').toLowerCase() === statusFilter.toLowerCase();
     const matchesSearch = (...fields: Array<string | null | undefined>) =>
       !q || fields.some((f) => (f || '').toLowerCase().includes(q));
 
-    switch (activeCategory) {
-      case 'transfer':
-        return payload.transferLogs.filter(
-          (l) =>
-            matchesStatus(l.statusResult) &&
-            matchesSearch(l.robotName, l.robotId, l.destinationTableNo, l.statusResult, l.errorNotes, l.createdBy)
-        );
-      case 'command':
-        return payload.commandLogs.filter(
-          (l) =>
-            matchesStatus(l.executionResult) &&
-            matchesSearch(l.robotName, l.commandType, l.executionResult, l.parametersJson, l.responseDataJson, l.createdBy)
-        );
-      case 'tableTransfer':
-        return payload.tableTransferLogs.filter(
-          (l) =>
-            matchesStatus(l.reason) &&
-            matchesSearch(l.fromTableNo, l.toTableNo, l.reason, l.notes, l.createdBy)
-        );
-      case 'statusHistory':
-        return payload.statusHistoryLogs.filter(
-          (l) =>
-            matchesStatus(l.newStatus) &&
-            matchesSearch(l.destinationTableNo, l.previousStatus, l.newStatus, l.notes, l.createdBy)
-        );
-      case 'deviceResponse':
-        return payload.deviceResponseLogs.filter(
-          (l) =>
-            matchesStatus(l.status) &&
-            matchesSearch(l.robotName, l.robotId, l.status, l.responseDataJson, l.createdBy)
-        );
-      case 'liveStream':
-        return liveLogs
-          .map((item, idx) => ({ ...item, _idx: idx }))
-          .reverse()
-          .filter((l) => matchesStatus(l.type) && matchesSearch(l.message, l.timestamp, l.type));
-      default:
-        return [];
-    }
-  }, [activeCategory, payload, liveLogs, search, statusFilter]);
+    return liveLogs
+      .map((item, idx) => ({ ...item, _idx: idx }))
+      .reverse()
+      .filter((l) => matchesStatus(l.type) && matchesSearch(l.message, l.timestamp, l.type));
+  }, [isLiveStream, liveLogs, search, statusFilter]);
 
   const {
     currentPage,
     pageSize,
     totalPages,
     totalItems,
-    paginatedItems,
+    paginatedItems: livePaginatedItems,
     setPage,
     setPageSize,
-  } = usePagination<any>(filteredRows, 10);
+  } = usePagination<any>(liveFilteredRows, 10);
+
+  const paginatedItems = isLiveStream ? livePaginatedItems : edgeCursorPagination.items;
 
   const activeCategoryMeta = categoryTabs.find((t) => t.key === activeCategory) || categoryTabs[0];
 
@@ -379,15 +362,17 @@ export const EdgeRobotLogsPanel: React.FC<EdgeRobotLogsPanelProps> = ({
                 >
                   <Icon className="w-3.5 h-3.5" />
                 </div>
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold tabular-nums ${
-                    isActive
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-slate-100 text-slate-600'
-                  }`}
-                >
-                  {tab.count}
-                </span>
+                {tab.count !== null && (
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold tabular-nums ${
+                      isActive
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                )}
               </div>
               <div className="min-w-0">
                 <div
@@ -455,17 +440,17 @@ export const EdgeRobotLogsPanel: React.FC<EdgeRobotLogsPanelProps> = ({
           </select>
         </div>
 
-        {/* Bandwidth-friendly record limit selector */}
-        {activeCategory !== 'liveStream' && (
+        {/* Page Size Selector synced to CursorPagination */}
+        {!isLiveStream && (
           <select
-            value={recordLimit}
-            onChange={(e) => setRecordLimit(Number(e.target.value))}
+            value={cursorPageSize}
+            onChange={(e) => setCursorPageSize(Number(e.target.value))}
             className="bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 font-mono font-medium py-1.5 px-2.5 focus:outline-none focus:border-blue-500"
-            title="Giới hạn số bản ghi tải mỗi lần"
+            title="Số bản ghi mỗi trang"
           >
-            {[20, 30, 50, 100].map((opt) => (
+            {[10, 20, 30, 50].map((opt) => (
               <option key={opt} value={opt}>
-                {opt} bản ghi mới nhất
+                {opt} / trang
               </option>
             ))}
           </select>
@@ -473,7 +458,7 @@ export const EdgeRobotLogsPanel: React.FC<EdgeRobotLogsPanelProps> = ({
       </div>
 
       {/* Error Banner */}
-      {fetchError && activeCategory !== 'liveStream' && (
+      {fetchError && (
         <div className="shrink-0 px-3.5 py-2.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -492,7 +477,7 @@ export const EdgeRobotLogsPanel: React.FC<EdgeRobotLogsPanelProps> = ({
       {/* Main Table Card */}
       <div className="flex-1 min-h-0 bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col overflow-hidden">
         <div className="flex-1 min-h-0 overflow-auto">
-          {loading && activeCategory !== 'liveStream' ? (
+          {loading ? (
             <div className="h-full min-h-[220px] flex items-center justify-center gap-2 text-xs text-slate-500">
               <RefreshCw className="w-4 h-4 animate-spin text-blue-600" />
               <span>Đang tải nhật ký robot tại trạm...</span>
@@ -864,16 +849,33 @@ export const EdgeRobotLogsPanel: React.FC<EdgeRobotLogsPanelProps> = ({
         </div>
 
         {/* Pagination */}
-        <Pagination
-          currentPage={currentPage}
-          totalPages={totalPages}
-          totalItems={totalItems}
-          pageSize={pageSize}
-          onPageChange={setPage}
-          onPageSizeChange={setPageSize}
-          pageSizeOptions={[10, 20, 50]}
-          itemLabel="bản ghi"
-        />
+        {isLiveStream ? (
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={totalItems}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            pageSizeOptions={[10, 20, 50]}
+            itemLabel="bản ghi"
+          />
+        ) : (
+          <CursorPagination
+            pageNumber={edgeCursorPagination.pageNumber}
+            itemCount={edgeCursorPagination.items.length}
+            hasMore={edgeCursorPagination.hasMore}
+            canGoPrev={edgeCursorPagination.canGoPrev}
+            isLoading={edgeCursorPagination.isLoading}
+            pageSize={cursorPageSize}
+            onPrev={edgeCursorPagination.goPrev}
+            onNext={edgeCursorPagination.goNext}
+            onFirst={edgeCursorPagination.goFirst}
+            onPageSizeChange={setCursorPageSize}
+            pageSizeOptions={[10, 20, 30, 50]}
+            itemLabel="bản ghi"
+          />
+        )}
       </div>
 
       {/* Detail Modal */}

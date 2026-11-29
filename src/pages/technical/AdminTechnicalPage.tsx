@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Activity,
@@ -36,6 +36,7 @@ import {
   Battery,
   Sliders,
   FileText,
+  Search,
 } from 'lucide-react';
 import { fixMojibake, getUserInitials } from '@/utils/textUtils';
 import { RobotMonitorPage } from './RobotMonitorPage';
@@ -58,7 +59,10 @@ import {
   type MapRobotItem,
 } from '@/components/map/SlamFloorMapViewer';
 import { usePagination } from '@/hooks/usePagination';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { useCursorPagination } from '@/hooks/useCursorPagination';
 import { Pagination } from '@/components/common/Pagination';
+import { CursorPagination } from '@/components/common/CursorPagination';
 import { MapStationManager } from '@/components/technical/MapStationManager';
 import { DeleteConfirmModal } from '@/components/common/DeleteConfirmModal';
 
@@ -189,9 +193,30 @@ export const AdminTechnicalPage: React.FC = () => {
   const [missionStats, setMissionStats] = useState<MissionStatsDto | null>(null);
 
   const amrPagination = usePagination(amrNodes, 6);
-  const missionPagination = usePagination(missions, 6);
   const alertPagination = usePagination(alerts, 3);
   const dashboardMissionPagination = usePagination(missions, 4);
+
+  const [missionSearch, setMissionSearch] = useState('');
+  const debouncedMissionSearch = useDebouncedValue(missionSearch, 300);
+  const [missionStatusFilter, setMissionStatusFilter] = useState('ALL');
+  const [missionPageSize, setMissionPageSize] = useState(6);
+
+  const fetchMissionsCursor = useCallback(
+    (cursor: string | null, signal: AbortSignal) =>
+      missionService.getMissionsCursor({
+        cursor,
+        pageSize: missionPageSize,
+        search: debouncedMissionSearch,
+        status: missionStatusFilter,
+        signal,
+      }),
+    [missionPageSize, debouncedMissionSearch, missionStatusFilter]
+  );
+
+  const missionCursorPagination = useCursorPagination<MissionQueueItem>({
+    fetcher: fetchMissionsCursor,
+    resetKey: JSON.stringify([debouncedMissionSearch, missionStatusFilter, missionPageSize]),
+  });
 
   // Derived Battery levels from live AMR fleet
   const fleetBatteries = amrNodes.map((node) => ({
@@ -830,6 +855,7 @@ export const AdminTechnicalPage: React.FC = () => {
     const ok = await missionService.cancelMission(missionId);
     if (ok) {
       setMissions((prev) => prev.filter((m) => m.id !== missionId));
+      await missionCursorPagination.refresh({ silent: true });
       showToast(`Đã hủy lệnh điều phối ${missionId}!`, 'info');
     } else {
       showToast('Không thể hủy lệnh điều phối. Vui lòng thử lại.', 'warning');
@@ -843,6 +869,7 @@ export const AdminTechnicalPage: React.FC = () => {
       setMissions((prev) =>
         prev.map((m) => (m.id === missionId ? { ...m, priority: 'Cao', eta: '30s (Ưu tiên số 1)' } : m))
       );
+      await missionCursorPagination.refresh({ silent: true });
       showToast(`Đã đẩy ${missionId} lên mức ưu tiên cao nhất!`, 'success');
     } else {
       showToast('Không thể cập nhật mức ưu tiên. Vui lòng thử lại.', 'warning');
@@ -872,6 +899,7 @@ export const AdminTechnicalPage: React.FC = () => {
         },
         ...prev,
       ]);
+      await missionCursorPagination.refresh({ silent: true });
       setShowNewMissionModal(false);
       setNewMissionTitle('');
       showToast(`Đã tạo và phát lệnh nhiệm vụ ${created.id} cho ${created.assignedTo}!`, 'success');
@@ -2130,28 +2158,56 @@ export const AdminTechnicalPage: React.FC = () => {
                 </div>
 
               <div className="flex-1 min-h-0 bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-col gap-3">
-                <div className="shrink-0 flex items-center justify-between pb-2.5 border-b border-slate-200">
+                <div className="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-slate-200">
                   <div>
                     <h3 className="text-base font-extrabold text-slate-900 tracking-tight">Quản Lý Toàn Bộ Nhiệm Vụ Điều Phối</h3>
                     <p className="text-xs text-slate-500">Giám sát các hành trình đang chạy và xếp thứ tự ưu tiên hàng đợi.</p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowNewMissionModal(true)}
-                    className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 cursor-pointer shadow-xs"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Tạo Nhiệm Vụ Mới</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={missionSearch}
+                        onChange={(e) => setMissionSearch(e.target.value)}
+                        placeholder="Tìm bàn, mã nhiệm vụ..."
+                        className="pl-8 pr-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-blue-500 w-44"
+                      />
+                    </div>
+                    <select
+                      value={missionStatusFilter}
+                      onChange={(e) => setMissionStatusFilter(e.target.value)}
+                      className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-blue-500"
+                    >
+                      <option value="ALL">Tất cả trạng thái</option>
+                      <option value="Pending">Chờ xử lý</option>
+                      <option value="InProgress">Đang giao</option>
+                      <option value="Arrived">Đã tới bàn</option>
+                      <option value="Completed">Hoàn thành</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => setShowNewMissionModal(true)}
+                      className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 cursor-pointer shadow-xs"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Tạo Nhiệm Vụ Mới</span>
+                    </button>
+                  </div>
                 </div>
 
                 <div className="flex-1 min-h-0 overflow-y-auto space-y-2 pr-1">
-                  {missions.length === 0 ? (
+                  {missionCursorPagination.isLoading ? (
+                    <div className="text-center py-12 text-slate-400 text-xs flex items-center justify-center gap-2">
+                      <RefreshCw className="w-4 h-4 animate-spin text-blue-600" />
+                      <span>Đang tải danh sách nhiệm vụ...</span>
+                    </div>
+                  ) : missionCursorPagination.items.length === 0 ? (
                     <div className="text-center py-12 text-slate-400 text-xs">
-                      Hiện tại chưa có nhiệm vụ nào trong hàng đợi điều phối. Bấm &quot;Tạo Nhiệm Vụ Mới&quot; để phát lệnh điều phối.
+                      Hiện tại chưa có nhiệm vụ nào phù hợp. Bấm &quot;Tạo Nhiệm Vụ Mới&quot; để phát lệnh điều phối.
                     </div>
                   ) : (
-                    missionPagination.paginatedItems.map((m) => (
+                    missionCursorPagination.items.map((m) => (
                       <div key={m.id} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-4">
                         <div className="flex-1">
                           <div className="flex items-center gap-2 mb-1">
@@ -2195,14 +2251,18 @@ export const AdminTechnicalPage: React.FC = () => {
                   )}
                 </div>
 
-                <Pagination
-                  currentPage={missionPagination.currentPage}
-                  totalPages={missionPagination.totalPages}
-                  totalItems={missionPagination.totalItems}
-                  pageSize={missionPagination.pageSize}
+                <CursorPagination
+                  pageNumber={missionCursorPagination.pageNumber}
+                  itemCount={missionCursorPagination.items.length}
+                  hasMore={missionCursorPagination.hasMore}
+                  canGoPrev={missionCursorPagination.canGoPrev}
+                  isLoading={missionCursorPagination.isLoading}
+                  pageSize={missionPageSize}
                   pageSizeOptions={[4, 6, 12, 24]}
-                  onPageChange={missionPagination.setPage}
-                  onPageSizeChange={missionPagination.setPageSize}
+                  onPrev={missionCursorPagination.goPrev}
+                  onNext={missionCursorPagination.goNext}
+                  onFirst={missionCursorPagination.goFirst}
+                  onPageSizeChange={setMissionPageSize}
                   itemLabel="nhiệm vụ"
                   className="shrink-0"
                 />

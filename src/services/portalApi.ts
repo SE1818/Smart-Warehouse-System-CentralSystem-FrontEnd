@@ -440,31 +440,62 @@ export interface MissionStatsDto {
   byRobot: Record<string, number>;
 }
 
+const mapTaskToMissionItem = (t: any): MissionItem => {
+  const st = (t.status || '').toLowerCase();
+  const isDone = st === 'completed' || st === 'cancelled' || st === 'failed';
+  const destName = t.toStation?.name || t.toStationName || t.destination || t.destinationTableNo || 'Bàn phục vụ';
+  const title = t.title || t.description || `Vận chuyển đến ${destName}`;
+  return {
+    id: t.id ? (typeof t.id === 'string' && t.id.startsWith('MQ-') ? t.id : `MQ-${t.id.toString().slice(0, 6)}`) : `MQ-${Math.floor(1000 + Math.random() * 9000)}`,
+    title,
+    assignedTo: t.assignedRobotName || t.robotName || t.assignedTo || 'Chưa gán',
+    priority: t.priority === 2 || t.priority === 3 || t.priority === 'High' || t.priority === 'Cao' ? 'Cao' : 'Bình thường',
+    destination: destName,
+    status: isDone ? 'queued' : 'running',
+    eta: t.estimatedDurationSeconds ? `${Math.round(t.estimatedDurationSeconds / 60)} phút` : isDone ? 'Hoàn thành' : '1-2 phút',
+  };
+};
+
 export const missionService = {
   getMissions: async (): Promise<MissionItem[]> => {
     try {
       const res = await portalClient.get('/tasks');
       if (res.data && Array.isArray(res.data) && res.data.length > 0) {
-        return res.data.map((t: any) => {
-          const st = (t.status || '').toLowerCase();
-          const isDone = st === 'completed' || st === 'cancelled' || st === 'failed';
-          const destName = t.toStation?.name || t.toStationName || t.destination || 'Bàn phục vụ';
-          const title = t.title || t.description || `Vận chuyển đến ${destName}`;
-          return {
-            id: t.id ? (typeof t.id === 'string' && t.id.startsWith('MQ-') ? t.id : `MQ-${t.id.toString().slice(0, 6)}`) : `MQ-${Math.floor(1000 + Math.random() * 9000)}`,
-            title,
-            assignedTo: t.assignedRobotName || t.robotName || t.assignedTo || 'Chưa gán',
-            priority: t.priority === 2 || t.priority === 3 || t.priority === 'High' || t.priority === 'Cao' ? 'Cao' : 'Bình thường',
-            destination: destName,
-            status: isDone ? 'queued' : 'running',
-            eta: t.estimatedDurationSeconds ? `${Math.round(t.estimatedDurationSeconds / 60)} phút` : isDone ? 'Hoàn thành' : '1-2 phút',
-          };
-        });
+        return res.data.map(mapTaskToMissionItem);
       }
     } catch {
       // Empty
     }
     return [];
+  },
+
+  getMissionsCursor: async (options?: {
+    cursor?: string | null;
+    pageSize?: number;
+    search?: string;
+    status?: string;
+    signal?: AbortSignal;
+  }): Promise<{ items: MissionItem[]; nextCursor: string | null; hasMore: boolean }> => {
+    const params = new URLSearchParams();
+    params.append('cursor', options?.cursor ?? '');
+    if (options?.pageSize) params.append('pageSize', String(options.pageSize));
+    if (options?.search?.trim()) params.append('search', options.search.trim());
+    if (options?.status && options.status !== 'ALL') params.append('status', options.status);
+
+    const res = await portalClient.get(`/tasks?${params.toString()}`, {
+      signal: options?.signal,
+    });
+    const list = Array.isArray(res.data) ? res.data.map(mapTaskToMissionItem) : [];
+    const rawNext = (res.headers as Record<string, unknown>)?.['x-next-cursor'];
+    const rawHasMore = (res.headers as Record<string, unknown>)?.['x-has-more'];
+    return {
+      items: list,
+      nextCursor: typeof rawNext === 'string' && rawNext.trim().length > 0 ? rawNext.trim() : null,
+      hasMore:
+        typeof rawHasMore === 'string'
+          ? rawHasMore.trim().toLowerCase() === 'true'
+          : Boolean(rawHasMore),
+    };
   },
 
   getMissionStats: async (): Promise<MissionStatsDto | null> => {
