@@ -1001,6 +1001,63 @@ export interface SlamMapResponse {
 
 }
 
+export const robotCursorApi = {
+  async getTasksCursor(options?: {
+    cursor?: string | null;
+    pageSize?: number;
+    search?: string;
+    status?: string;
+    signal?: AbortSignal;
+  }): Promise<{ items: any[]; nextCursor: string | null; hasMore: boolean }> {
+    const params = new URLSearchParams();
+    params.append('cursor', options?.cursor ?? '');
+    if (options?.pageSize) params.append('pageSize', String(options.pageSize));
+    if (options?.search?.trim()) params.append('search', options.search.trim());
+    if (options?.status && options.status !== 'ALL') params.append('status', options.status);
+
+    const res = await apiClient.get(`/v1/tasks?${params.toString()}`, { signal: options?.signal });
+    const rawNext = (res.headers as Record<string, unknown>)?.['x-next-cursor'];
+    const rawHasMore = (res.headers as Record<string, unknown>)?.['x-has-more'];
+    return {
+      items: Array.isArray(res.data) ? res.data : [],
+      nextCursor: typeof rawNext === 'string' && rawNext.trim().length > 0 ? rawNext.trim() : null,
+      hasMore:
+        typeof rawHasMore === 'string'
+          ? rawHasMore.trim().toLowerCase() === 'true'
+          : Boolean(rawHasMore),
+    };
+  },
+
+  async getRobotCommandsCursor(
+    robotId: string,
+    options?: { cursor?: string | null; pageSize?: number; search?: string; signal?: AbortSignal }
+  ): Promise<{ items: TransferCommandDto[]; nextCursor: string | null; hasMore: boolean }> {
+    const params = new URLSearchParams();
+    params.append('cursor', options?.cursor ?? '');
+    if (options?.pageSize) params.append('pageSize', String(options.pageSize));
+    if (options?.search?.trim()) params.append('search', options.search.trim());
+
+    const res = await apiClient.get(`/v1/robots/${encodeURIComponent(robotId)}/commands?${params.toString()}`, {
+      signal: options?.signal,
+    });
+    const rawNext = (res.headers as Record<string, unknown>)?.['x-next-cursor'];
+    const rawHasMore = (res.headers as Record<string, unknown>)?.['x-has-more'];
+    const items = Array.isArray(res.data?.commands)
+      ? res.data.commands
+      : Array.isArray(res.data)
+        ? res.data
+        : [];
+    return {
+      items,
+      nextCursor: typeof rawNext === 'string' && rawNext.trim().length > 0 ? rawNext.trim() : null,
+      hasMore:
+        typeof rawHasMore === 'string'
+          ? rawHasMore.trim().toLowerCase() === 'true'
+          : Boolean(rawHasMore),
+    };
+  },
+};
+
 
 
 
