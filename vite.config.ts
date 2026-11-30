@@ -28,63 +28,64 @@ export default defineConfig(({ mode }) => {
         brotliSize: true,
       }) : undefined,
     ].filter(Boolean),
-  define: {
-    __APP_ENV__: JSON.stringify(process.env.NODE_ENV || 'development'),
-  },
-  resolve: {
-    alias: {
-      '@': path.resolve(__dirname, './src'),
+    define: {
+      __APP_ENV__: JSON.stringify(process.env.NODE_ENV || 'development'),
     },
-  },
-  build: {
-    rollupOptions: {
-      output: {
-        manualChunks(id) {
-          if (id.includes('node_modules')) {
-            if (id.includes('react') || id.includes('react-dom') || id.includes('react-router-dom')) {
-              return 'vendor-react';
+    resolve: {
+      alias: {
+        '@': path.resolve(__dirname, './src'),
+      },
+    },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('node_modules')) {
+              if (id.includes('react') || id.includes('react-dom') || id.includes('react-router-dom')) {
+                return 'vendor-react';
+              }
+              if (id.includes('@microsoft/signalr')) {
+                return 'vendor-signalr';
+              }
+              return 'vendor';
             }
-            if (id.includes('@microsoft/signalr')) {
-              return 'vendor-signalr';
-            }
-            return 'vendor';
-          }
+          },
         },
       },
     },
-  },
-  css: {
-    postcss: './postcss.config.js',
-  },
-  server: {
-    port: 5173,
-    host: true,
-    allowedHosts: true,
-    cors: true,
-    // Proxy API calls to avoid CORS when running npm run dev
-    // Only active in dev mode — production uses Docker nginx
-    proxy: mode === 'development' ? {
-      '/api': {
-        target: 'http://localhost:5000',
-        changeOrigin: true,
-        secure: false,
-        // Forward ngrok-skip-browser-warning header
-        configure: (proxy) => {
-          proxy.on('proxyReq', (proxyReq) => {
-            proxyReq.setHeader('ngrok-skip-browser-warning', 'true');
-          });
-        },
-      },
-    } : undefined,
-  },
-  test: {
-    globals: true,
-    environment: 'jsdom',
-    setupFiles: [path.resolve(__dirname, './test/setup.ts')],
-    coverage: {
-      provider: 'v8',
-      reporter: ['text', 'json', 'html', 'lcov'],
-      reportsDirectory: './coverage',
+    css: {
+      postcss: './postcss.config.js',
     },
-  },
-}})
+    server: {
+      port: 5173,
+      host: true,
+      allowedHosts: true,
+      cors: true,
+      // Proxy API calls to avoid CORS when running npm run dev
+      // Only active in dev mode — production uses Docker nginx
+      proxy: mode === 'development' ? {
+        '/api': {
+          target: 'http://localhost:5000',
+          changeOrigin: true,
+          secure: false,
+          // Forward ngrok-skip-browser-warning header
+          configure: (proxy) => {
+            proxy.on('proxyReq', (proxyReq) => {
+              proxyReq.setHeader('ngrok-skip-browser-warning', 'true');
+            });
+          },
+        },
+      } : undefined,
+    },
+    test: {
+      globals: true,
+      environment: 'jsdom',
+      setupFiles: [path.resolve(__dirname, './test/setup.ts')],
+      coverage: {
+        provider: 'v8',
+        reporter: ['text', 'json', 'html', 'lcov'],
+        reportsDirectory: './coverage',
+      },
+    },
+  }
+})
