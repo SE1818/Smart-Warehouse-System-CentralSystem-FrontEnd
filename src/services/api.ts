@@ -71,7 +71,7 @@ export const resolveEdgeBaseUrl = (): string => {
   }
 
   // 4. Read environment variable
-  let edgeUrl = (import.meta.env.VITE_EDGE_API_URL || '').trim();
+  const edgeUrl = (import.meta.env.VITE_EDGE_API_URL || '').trim();
   if (edgeUrl) {
     const cleanUrl = edgeUrl.replace(/\/+$/, '');
     return cleanUrl.endsWith('/api') ? cleanUrl : `${cleanUrl}/api`;

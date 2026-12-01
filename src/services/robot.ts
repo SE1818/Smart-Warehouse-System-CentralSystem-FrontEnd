@@ -343,7 +343,7 @@ export const robotService = {
 
     if (response.data) {
 
-      try { await sqliteService.saveSlamMap(response.data); } catch { }
+      try { await sqliteService.saveSlamMap(response.data); } catch { /* ignore cache write failure */ }
 
     }
 
@@ -411,7 +411,7 @@ export const robotService = {
 
       if (response.data && Array.isArray(response.data) && response.data.length > 0) {
 
-        try { await sqliteService.saveWaypointsFromMqtt(response.data); } catch { }
+        try { await sqliteService.saveWaypointsFromMqtt(response.data); } catch { /* ignore cache write failure */ }
 
         return response.data;
 

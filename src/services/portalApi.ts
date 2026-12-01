@@ -352,7 +352,9 @@ export const fleetService = {
         if (u.tenantId) effectiveTenantId = u.tenantId;
         const savedTenantId = localStorage.getItem('TENANT_ID');
         if (savedTenantId) effectiveTenantId = savedTenantId;
-      } catch {}
+      } catch {
+        // Ignore localStorage parse failure
+      }
     }
 
     // Ghi chú bảo mật & Độc lập dữ liệu (Multi-tenant Data Isolation):
@@ -617,7 +619,9 @@ export const resolveEffectiveStoreId = (storeId?: string | null): string => {
         return u.tenantId.trim();
       }
     }
-  } catch {}
+  } catch {
+    // Ignore localStorage parse failure
+  }
   return '11111111-1111-1111-1111-111111111111';
 };
 

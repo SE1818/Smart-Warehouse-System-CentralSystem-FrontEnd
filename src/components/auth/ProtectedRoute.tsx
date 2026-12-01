@@ -7,6 +7,7 @@ interface ProtectedRouteProps {
   allowedRoles?: string[];
 }
 
+/* eslint-disable react-refresh/only-export-components */
 export const isSuperAdminUser = (user: any): boolean => {
   if (!user) return false;
   if (user.isSuperAdmin) return true;
@@ -20,21 +21,20 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
   const userStr = localStorage.getItem('user');
   const [edgeAccessDenied, setEdgeAccessDenied] = useState<string | null>(null);
 
-  if ((!token && !refreshToken) || !userStr) {
-    return <Navigate to="/login" replace />;
-  }
-
-  const user = JSON.parse(userStr);
-
-  if (!user || typeof user !== 'object') {
-    return <Navigate to="/login" replace />;
+  let user: Record<string, any> | null = null;
+  if ((token || refreshToken) && userStr) {
+    const parsed = JSON.parse(userStr);
+    if (parsed && typeof parsed === 'object') {
+      user = parsed;
+    }
   }
 
   // Edge Station Tenant Verification
   useEffect(() => {
+    if (!user) return;
     let isMounted = true;
     robotService.getEdgeNodeInfo().then((info) => {
-      if (!isMounted) return;
+      if (!isMounted || !user) return;
       if (info && info.isEdgeNode && info.subdomain) {
         const isSuperAdmin = isSuperAdminUser(user);
         const userSub = (user.subdomain || '').toLowerCase().trim();
@@ -53,6 +53,10 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
       isMounted = false;
     };
   }, [user]);
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
 
   if (edgeAccessDenied) {
     return <Navigate to="/login" replace state={{ accessDeniedReason: edgeAccessDenied }} />;

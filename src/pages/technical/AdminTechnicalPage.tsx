@@ -139,14 +139,16 @@ export const AdminTechnicalPage: React.FC = () => {
 
   // In-page Toast Notifications
   const [toastMessage, setToastMessage] = useState<{ id: number; text: string; type: 'success' | 'info' | 'warning' } | null>(null);
+  const toastIdCounterRef = useRef(0);
 
-  const showToast = (text: string, type: 'success' | 'info' | 'warning' = 'success') => {
-    const id = Date.now();
+  const showToast = useCallback((text: string, type: 'success' | 'info' | 'warning' = 'success') => {
+    toastIdCounterRef.current += 1;
+    const id = toastIdCounterRef.current;
     setToastMessage({ id, text, type });
     setTimeout(() => {
       setToastMessage((prev) => (prev?.id === id ? null : prev));
     }, 3500);
-  };
+  }, []);
 
   // Technician / Current User Context for Multi-tenant Isolation
   const currentUser = useMemo(() => {
@@ -279,7 +281,7 @@ export const AdminTechnicalPage: React.FC = () => {
           0)
         : 0;
 
-      let util = 0;
+      let util: number;
       if (taskCount > 0) {
         const total = Math.max(1, missionStats?.totalToday || missions.length);
         util = Math.min(100, Math.round((taskCount / total) * 75 + (node.status === 'Moving' || node.status === 'Active' ? 20 : 10)));

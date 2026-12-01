@@ -536,14 +536,18 @@ class SqliteService {
       if (navigator.storage.persisted) {
         try {
           isPersisted = await navigator.storage.persisted();
-        } catch {}
+        } catch {
+          // Storage persistence API unavailable
+        }
       }
       if (navigator.storage.estimate) {
         try {
           const est = await navigator.storage.estimate();
           quotaBytes = est.quota || 0;
           usageBytes = est.usage || 0;
-        } catch {}
+        } catch {
+          // Storage estimate API unavailable
+        }
       }
     }
     return {

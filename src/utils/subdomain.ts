@@ -10,7 +10,9 @@ export function getTenantSubdomain(): string {
     const params = new URLSearchParams(window.location.search);
     const subParam = params.get('subdomain');
     if (subParam) return subParam;
-  } catch {}
+  } catch {
+    // Ignore URLSearchParams failure
+  }
 
   // 2. Extract from hostname (<subdomain>.local or <subdomain>.smartwarehouse.vn)
   const host = window.location.hostname;
@@ -37,7 +39,9 @@ export function getTenantSubdomain(): string {
       const parsed = JSON.parse(stored);
       if (parsed.subdomain) return parsed.subdomain;
     }
-  } catch {}
+  } catch {
+    // Ignore localStorage parse failure
+  }
 
   return 'launuong-saigon';
 }

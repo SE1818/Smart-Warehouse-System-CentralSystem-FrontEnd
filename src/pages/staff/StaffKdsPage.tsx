@@ -78,6 +78,7 @@ interface TableNode {
   isRestricted?: boolean;
 }
 
+/* eslint-disable react-refresh/only-export-components */
 export const normalizeEnumKey = (raw?: string | null): string =>
   (raw || "").trim().toLowerCase().replace(/[\s_-]+/g, "");
 
@@ -1075,7 +1076,9 @@ export const StaffKdsPage: React.FC = () => {
               }
             }
           }
-        } catch {}
+        } catch {
+          // Ignore malformed cached sequence
+        }
 
         try {
           const cachedTasksStr = localStorage.getItem("vora_recent_tasks");
@@ -1088,7 +1091,9 @@ export const StaffKdsPage: React.FC = () => {
               setRecentSqliteTasks(validCached);
             }
           }
-        } catch {}
+        } catch {
+          // Ignore malformed cached tasks
+        }
 
         // Apply real tasks from backend SQLite to guarantee 100% data persistence on reload
         try {
@@ -1277,7 +1282,9 @@ export const StaffKdsPage: React.FC = () => {
             ),
           );
         }
-      } catch {}
+      } catch {
+        // Ignore transient polling failure
+      }
     };
     const interval = setInterval(checkRobotIdle, 1500);
     return () => {

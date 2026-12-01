@@ -19,7 +19,7 @@ export function BanRealtimeGuard() {
     const userStr = localStorage.getItem('user');
     if (!token || !userStr) return;
 
-    let user: Record<string, any> | null = null;
+    let user: Record<string, any> | null;
     try {
       user = JSON.parse(userStr);
     } catch {

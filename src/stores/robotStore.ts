@@ -107,7 +107,7 @@ export const useRobotStore = create<RobotState>((set, get) => {
 
       // If running on Local Edge (port 3200 or LAN hostname), connect to Local Edge Robot Hub directly
       const isEdge = typeof window !== 'undefined' && (window.location.port === '3200' || window.location.hostname?.endsWith('.local'));
-      let connectionUrl = '';
+      let connectionUrl: string;
       if (isEdge) {
         const edgeBase = resolveEdgeBaseUrl().replace(/\/+$/, '');
         connectionUrl = edgeBase.endsWith('/v1')

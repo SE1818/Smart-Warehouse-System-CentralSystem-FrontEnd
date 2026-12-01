@@ -388,7 +388,7 @@ describe('Mục B — Full WF-03 Test Cases TC-WF03-04, TC-WF03-05, TC-WF03-10, 
       destinationTableNo: string;
       cargoLevel: number;
     } | null = null;
-    let lastAssistedLegKey = '';
+    const lastAssistedLegKey = '';
 
     const handleAssistedDropoffArrived = (payload: any) => {
       const taskId = String(payload.taskId ?? payload.TaskId ?? '');
@@ -426,7 +426,6 @@ describe('Mục B — Full WF-03 Test Cases TC-WF03-04, TC-WF03-05, TC-WF03-10, 
     // Fallback check when currentWorkflowStep === 3 should not re-trigger for the same taskId
     const legKey = 'SEQ-1-0-task-s-10';
     if (lastAssistedLegKey !== legKey && assistedDropoffAlert?.taskId !== 'task-s-10') {
-      lastAssistedLegKey = legKey;
       playStationArrivalChime();
     }
     expect(playStationArrivalChime).toHaveBeenCalledTimes(1);
