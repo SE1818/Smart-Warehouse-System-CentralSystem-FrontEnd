@@ -967,10 +967,10 @@ export const AdminTechnicalPage: React.FC = () => {
           </div>
           {!collapsed && (
             <div className="overflow-hidden">
-              <div className="text-sm font-extrabold tracking-tight text-slate-900 flex items-center gap-1.5">
+              <div className="text-xs font-extrabold tracking-tight text-slate-900 flex items-center gap-1.5">
                 <span className="font-display">VORA FMS</span>
               </div>
-              <div className="text-[11px] text-slate-500 truncate mt-0.5 font-medium">
+              <div className="text-xs text-slate-500 truncate mt-0.5 font-medium">
                 Điều Phối Kỹ Thuật AMR
               </div>
             </div>
@@ -1002,7 +1002,7 @@ export const AdminTechnicalPage: React.FC = () => {
                 >
                   {currentUser?.tenantName || (tenantSlug ? tenantSlug.toUpperCase() : 'VORA Fleet')}
                 </span>
-                <span className="text-[11px] text-slate-500 block truncate font-mono">
+                <span className="text-xs text-slate-500 block truncate font-mono">
                   Quản Trị Kỹ Thuật
                 </span>
               </div>
@@ -1023,7 +1023,7 @@ export const AdminTechnicalPage: React.FC = () => {
         {techNavGroups.map((group) => (
           <div key={group.groupTitle} className="space-y-0.5">
             {!collapsed && (
-              <div className="px-2.5 pb-0.5 text-[9px] font-extrabold tracking-widest uppercase text-slate-400 font-mono">
+              <div className="px-2.5 pb-0.5 text-[11px] font-extrabold tracking-widest uppercase text-slate-400 font-mono">
                 {group.groupTitle}
               </div>
             )}
@@ -1058,7 +1058,7 @@ export const AdminTechnicalPage: React.FC = () => {
                         <span className="truncate">{item.label}</span>
                         {item.badge !== undefined && (
                           <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full border font-mono tabular-nums ${isActive
+                            className={`text-[11px] font-bold px-2 py-0.5 rounded-full border font-mono tabular-nums ${isActive
                                 ? 'bg-blue-100 text-blue-700 border-blue-200'
                                 : 'bg-slate-100 text-slate-600 border-slate-200'
                               }`}
@@ -1080,25 +1080,25 @@ export const AdminTechnicalPage: React.FC = () => {
       {!collapsed && (
         <div className="p-2 mx-2.5 mb-2 rounded-xl bg-slate-50/90 border border-slate-200/90 text-xs text-slate-700 space-y-1.5 shrink-0 shadow-2xs">
           <div className="flex items-center justify-between font-bold text-slate-900">
-            <span className="flex items-center gap-1.5 text-[11px] font-extrabold tracking-tight">
+            <span className="flex items-center gap-1.5 text-xs font-extrabold tracking-tight">
               <Zap className="w-3.5 h-3.5 text-blue-600 shrink-0" />
               <span>Tổng Quan Đội Xe</span>
             </span>
           </div>
           <div className="grid grid-cols-2 gap-1.5">
             <div className="px-2 py-1.5 rounded-lg bg-white border border-slate-200/80">
-              <div className="text-[9px] font-bold uppercase tracking-wider text-slate-400 font-mono">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 font-mono">
                 ĐỘI XE AMR
               </div>
-              <div className="text-[11px] font-mono font-bold text-slate-800 truncate tabular-nums mt-0.5">
+              <div className="text-xs font-mono font-bold text-slate-800 truncate tabular-nums mt-0.5">
                 {amrNodes.length} Robot
               </div>
             </div>
             <div className="px-2 py-1.5 rounded-lg bg-white border border-slate-200/80">
-              <div className="text-[9px] font-bold uppercase tracking-wider text-slate-400 font-mono">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 font-mono">
                 NHIỆM VỤ
               </div>
-              <div className="text-[11px] font-mono font-bold text-blue-600 truncate tabular-nums mt-0.5">
+              <div className="text-xs font-mono font-bold text-blue-600 truncate tabular-nums mt-0.5">
                 {missions.length} Lệnh
               </div>
             </div>
@@ -1106,7 +1106,7 @@ export const AdminTechnicalPage: React.FC = () => {
           <Link
             to="/staff"
             onClick={() => setIsMobileMenuOpen(false)}
-            className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 text-[11px] font-bold transition-colors"
+            className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 text-xs font-bold transition-colors"
             title="Chuyển sang Giao diện Phục Vụ / KDS Bếp"
           >
             <span className="flex items-center gap-1.5">
@@ -1132,7 +1132,7 @@ export const AdminTechnicalPage: React.FC = () => {
               <div className="text-xs font-extrabold text-slate-900 truncate" title={cleanTechName}>
                 {cleanTechName}
               </div>
-              <div className="text-[11px] text-slate-500 truncate font-mono" title={cleanTechEmail}>
+              <div className="text-xs text-slate-500 truncate font-mono" title={cleanTechEmail}>
                 {cleanTechEmail}
               </div>
             </div>
@@ -1156,7 +1156,7 @@ export const AdminTechnicalPage: React.FC = () => {
         <button
           type="button"
           onClick={toggleSidebarCollapse}
-          className="w-full flex items-center justify-center gap-1.5 py-1 text-[11px] text-slate-500 hover:text-slate-800 rounded-lg hover:bg-slate-100 transition-colors font-semibold cursor-pointer"
+          className="w-full flex items-center justify-center gap-1.5 py-1 text-xs text-slate-500 hover:text-slate-800 rounded-lg hover:bg-slate-100 transition-colors font-semibold cursor-pointer"
           title={collapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'}
         >
           {collapsed ? (
@@ -1193,7 +1193,7 @@ export const AdminTechnicalPage: React.FC = () => {
 
       {/* Desktop Fixed App Shell Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col shrink-0 h-full transition-all duration-200 border-r border-slate-200/80 bg-white z-30 ${isSidebarCollapsed ? 'w-20' : 'w-[268px]'
+        className={`hidden lg:flex flex-col shrink-0 h-full transition-all duration-200 border-r border-slate-200/80 bg-white z-30 ${isSidebarCollapsed ? 'w-20' : 'w-[248px]'
           }`}
       >
         {renderTechSidebarContent(isSidebarCollapsed)}
@@ -1235,7 +1235,7 @@ export const AdminTechnicalPage: React.FC = () => {
               {tenantSlug && (
                 <>
                   <ChevronRight className="w-3.5 h-3.5 text-slate-400 hidden md:inline shrink-0" />
-                  <span className="hidden md:inline-flex text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/80 truncate max-w-[160px]">
+                  <span className="hidden md:inline-flex text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/80 truncate max-w-[160px]">
                     {currentUser?.tenantName || tenantSlug.toUpperCase()}
                   </span>
                 </>
@@ -1375,8 +1375,8 @@ export const AdminTechnicalPage: React.FC = () => {
                         <div className="absolute top-14 sm:top-16 right-2 sm:right-4 bg-slate-900/95 text-white border border-cyan-500/80 rounded-2xl p-3.5 sm:p-4 shadow-2xl backdrop-blur-md w-72 max-w-[calc(100%-1rem)] space-y-3 text-xs z-30 animate-in zoom-in-95 duration-150">
                           <div className="flex items-center justify-between pb-2 border-b border-slate-800">
                             <div className="flex items-center gap-2">
-                              <span className="font-black text-cyan-400 font-mono text-sm">{selectedAmr.id}</span>
-                              <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded font-mono ${selectedAmr.battery < 20 ? 'bg-rose-950 text-rose-300 border border-rose-800' : 'bg-emerald-950 text-emerald-300 border border-emerald-800'}`}>
+                              <span className="font-black text-cyan-400 font-mono text-xs">{selectedAmr.id}</span>
+                              <span className={`text-xs font-bold px-1.5 py-0.2 rounded font-mono ${selectedAmr.battery < 20 ? 'bg-rose-950 text-rose-300 border border-rose-800' : 'bg-emerald-950 text-emerald-300 border border-emerald-800'}`}>
                                 {selectedAmr.battery}% Pin
                               </span>
                             </div>
@@ -1469,9 +1469,9 @@ export const AdminTechnicalPage: React.FC = () => {
                       <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">
                         <div className="flex items-center gap-2">
                           <ShieldAlert className="w-4 h-4 text-amber-500" />
-                          <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 tracking-tight">Cảnh Báo Gần Đây</h3>
+                          <h3 className="text-sm font-extrabold text-slate-900 tracking-tight">Cảnh Báo Gần Đây</h3>
                         </div>
-                        <span className="text-[10px] font-mono text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200 font-bold">
+                        <span className="text-[11px] font-mono text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200 font-bold">
                           {alerts.length} Sự cố
                         </span>
                       </div>
@@ -1502,9 +1502,9 @@ export const AdminTechnicalPage: React.FC = () => {
                                 <div className="min-w-0 flex-1">
                                   <div className="flex items-center justify-between mb-0.5">
                                     <span className="font-mono font-bold text-xs">{alt.robot}</span>
-                                    <span className="text-[10px] opacity-75 font-mono">{alt.time}</span>
+                                    <span className="text-xs opacity-75 font-mono">{alt.time}</span>
                                   </div>
-                                  <p className="text-[11px] leading-snug line-clamp-2">{alt.message}</p>
+                                  <p className="text-xs leading-snug line-clamp-2">{alt.message}</p>
                                 </div>
                               </div>
 
@@ -1512,7 +1512,7 @@ export const AdminTechnicalPage: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => handleResolveAlert(alt.id, alt.robot)}
-                                className="px-2 py-1 bg-white hover:bg-slate-100 rounded-lg border border-slate-200 text-[10px] font-bold text-slate-700 shrink-0 cursor-pointer shadow-2xs"
+                                className="px-2 py-1 bg-white hover:bg-slate-100 rounded-lg border border-slate-200 text-xs font-bold text-slate-700 shrink-0 cursor-pointer shadow-2xs"
                                 title="Xác nhận & giải quyết cảnh báo"
                               >
                                 Xử Lý
@@ -1523,7 +1523,7 @@ export const AdminTechnicalPage: React.FC = () => {
                       </div>
 
                       {alertPagination.totalPages > 1 && (
-                        <div className="flex items-center justify-between pt-2.5 mt-2.5 border-t border-slate-100 text-[11px] text-slate-500">
+                        <div className="flex items-center justify-between pt-2.5 mt-2.5 border-t border-slate-100 text-xs text-slate-500">
                           <span className="font-mono">
                             Trang {alertPagination.currentPage}/{alertPagination.totalPages}
                           </span>
@@ -1556,18 +1556,18 @@ export const AdminTechnicalPage: React.FC = () => {
                       <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-3 shrink-0">
                         <div className="flex items-center gap-2">
                           <Clock className="w-4 h-4 text-blue-600" />
-                          <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 tracking-tight">Hàng Đợi Nhiệm Vụ</h3>
+                          <h3 className="text-sm font-extrabold text-slate-900 tracking-tight">Hàng Đợi Nhiệm Vụ</h3>
                         </div>
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
                             onClick={() => setShowNewMissionModal(true)}
-                            className="px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-[10px] rounded-lg border border-blue-200 flex items-center gap-1 cursor-pointer"
+                            className="px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-xs rounded-lg border border-blue-200 flex items-center gap-1 cursor-pointer"
                           >
                             <Plus className="w-3 h-3" />
                             <span>Tạo Lệnh</span>
                           </button>
-                          <span className="text-[10px] font-mono text-cyan-800 bg-cyan-50 px-2 py-0.5 rounded-full border border-cyan-200 font-bold">
+                          <span className="text-[11px] font-mono text-cyan-800 bg-cyan-50 px-2 py-0.5 rounded-full border border-cyan-200 font-bold">
                             {missions.filter((m) => m.status === 'running').length} Đang chạy
                           </span>
                         </div>
@@ -1586,9 +1586,9 @@ export const AdminTechnicalPage: React.FC = () => {
                             >
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-2 mb-0.5">
-                                  <span className="font-mono font-bold text-[11px] text-blue-700">{mission.id}</span>
+                                  <span className="font-mono font-bold text-xs text-blue-700">{mission.id}</span>
                                   <span
-                                    className={`text-[9px] px-1.5 py-0.2 rounded font-semibold ${mission.priority === 'Cao'
+                                    className={`text-xs px-1.5 py-0.2 rounded font-semibold ${mission.priority === 'Cao'
                                       ? 'bg-rose-100 text-rose-800'
                                       : 'bg-slate-200 text-slate-700'
                                       }`}
@@ -1596,8 +1596,8 @@ export const AdminTechnicalPage: React.FC = () => {
                                     {mission.priority}
                                   </span>
                                 </div>
-                                <div className="text-[11px] font-semibold text-slate-800 truncate">{mission.title}</div>
-                                <div className="text-[10px] text-slate-500 flex items-center gap-2 mt-0.5 font-mono">
+                                <div className="text-xs font-semibold text-slate-800 truncate">{mission.title}</div>
+                                <div className="text-xs text-slate-500 flex items-center gap-2 mt-0.5 font-mono">
                                   <span>AMR: {mission.assignedTo}</span>
                                   <span>•</span>
                                   <span>Đích: {mission.destination}</span>
@@ -1610,7 +1610,7 @@ export const AdminTechnicalPage: React.FC = () => {
                                   <button
                                     type="button"
                                     onClick={() => handlePrioritizeMission(mission.id)}
-                                    className="p-1 rounded text-slate-400 hover:text-blue-600 hover:bg-white text-[10px] cursor-pointer"
+                                    className="p-1 rounded text-slate-400 hover:text-blue-600 hover:bg-white text-xs cursor-pointer"
                                     title="Đẩy lên ưu tiên cao nhất"
                                   >
                                     <TrendingUp className="w-3.5 h-3.5" />
@@ -1627,13 +1627,13 @@ export const AdminTechnicalPage: React.FC = () => {
                                       eta: mission.eta,
                                     })
                                   }
-                                  className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-white text-[10px] cursor-pointer"
+                                  className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-white text-xs cursor-pointer"
                                   title="Hủy lệnh này"
                                 >
                                   <X className="w-3.5 h-3.5" />
                                 </button>
                                 <div className="text-right pl-1">
-                                  <span className="text-[10px] font-mono text-emerald-700 font-bold block">{mission.eta}</span>
+                                  <span className="text-xs font-mono text-emerald-700 font-bold block">{mission.eta}</span>
                                 </div>
                               </div>
                             </div>
@@ -1643,7 +1643,7 @@ export const AdminTechnicalPage: React.FC = () => {
 
                       {dashboardMissionPagination.totalPages > 1 && (
                         <div className="flex items-center justify-between pt-3 mt-3 border-t border-slate-100 text-xs text-slate-500">
-                          <span className="text-[11px] font-medium font-mono">
+                          <span className="text-xs font-medium font-mono">
                             Trang {dashboardMissionPagination.currentPage}/{dashboardMissionPagination.totalPages} ({missions.length} lệnh)
                           </span>
                           <div className="flex items-center gap-1.5">
@@ -1675,11 +1675,11 @@ export const AdminTechnicalPage: React.FC = () => {
                 {/* MIDDLE ROW: Fleet Status Summary & Battery Levels */}
                 <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs">
                   <div className="mb-4 flex items-center justify-between">
-                    <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
+                    <h3 className="text-sm font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
                       <Activity className="w-4 h-4 text-emerald-600" />
                       <span>Tổng Quan Trạng Thái Đội Xe</span>
                     </h3>
-                    <span className="text-[11px] font-mono text-slate-500">{amrNodes.length} Thiết Bị AMR</span>
+                    <span className="text-xs font-mono text-slate-500">{amrNodes.length} Thiết Bị AMR</span>
                   </div>
 
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -1687,10 +1687,10 @@ export const AdminTechnicalPage: React.FC = () => {
                     <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col justify-between">
                       <span className="text-xs text-slate-500 font-bold">AMR Hoạt Động:</span>
                       <div className="mt-2 flex items-baseline gap-2">
-                        <span className="text-2xl sm:text-3xl font-black text-slate-900 font-mono">
+                        <span className="text-xl sm:text-2xl font-black text-slate-900 font-mono">
                           {amrNodes.filter((n) => n.status === 'Active' || n.status === 'Moving').length}
                         </span>
-                        <span className="text-sm font-bold text-slate-400 font-mono">/ {amrNodes.length}</span>
+                        <span className="text-xs font-bold text-slate-400 font-mono">/ {amrNodes.length}</span>
                       </div>
                       <div className="mt-2 w-full bg-slate-200 h-2 rounded-full overflow-hidden">
                         <div
@@ -1713,7 +1713,7 @@ export const AdminTechnicalPage: React.FC = () => {
                     <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col justify-between">
                       <span className="text-xs text-slate-500 font-bold">Nhiệm Vụ Đang Chạy:</span>
                       <div className="mt-2 flex items-baseline gap-2">
-                        <span className="text-2xl sm:text-3xl font-black text-cyan-600 font-mono">
+                        <span className="text-xl sm:text-2xl font-black text-cyan-600 font-mono">
                           {missionStats?.active ?? missions.filter((m) => m.status === 'running').length}
                         </span>
                         <span className="text-xs text-slate-500 font-medium">đang điều phối</span>
@@ -1738,7 +1738,7 @@ export const AdminTechnicalPage: React.FC = () => {
                     <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col justify-between">
                       <span className="text-xs text-slate-500 font-bold">Sức Khỏe Đội Xe:</span>
                       <div className="mt-2 flex items-baseline gap-2">
-                        <span className="text-2xl sm:text-3xl font-black text-emerald-600 font-mono">
+                        <span className="text-xl sm:text-2xl font-black text-emerald-600 font-mono">
                           {amrNodes.length > 0
                             ? Math.round(
                               (amrNodes.filter((n) => n.status !== 'Alert').length / amrNodes.length) * 100
@@ -1767,7 +1767,7 @@ export const AdminTechnicalPage: React.FC = () => {
                     <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col justify-between">
                       <div className="flex items-center justify-between text-xs text-slate-600 font-bold">
                         <span>Mức Pin Đội Xe</span>
-                        <span className="text-[10px] font-mono text-slate-400">
+                        <span className="text-xs font-mono text-slate-400">
                           {fleetBatteries.length > 0
                             ? `${fleetBatteries[0].code.split(' ')[0]} - ${fleetBatteries[fleetBatteries.length - 1].code.split(' ')[0]}`
                             : 'N/A'}
@@ -1795,14 +1795,14 @@ export const AdminTechnicalPage: React.FC = () => {
                                 style={{ height: `${b.val}%` }}
                               />
                               {/* Tooltip on hover */}
-                              <div className="absolute -top-7 hidden group-hover:block bg-slate-900 text-[9px] font-mono text-white px-1.5 py-0.5 rounded shadow z-10 whitespace-nowrap">
+                              <div className="absolute -top-7 hidden group-hover:block bg-slate-900 text-xs font-mono text-white px-1.5 py-0.5 rounded shadow z-10 whitespace-nowrap">
                                 {b.code}: {b.val}%
                               </div>
                             </div>
                           ))
                         )}
                       </div>
-                      <div className="mt-1 flex justify-between text-[9px] font-mono text-slate-400">
+                      <div className="mt-1 flex justify-between text-xs font-mono text-slate-400">
                         <span className="truncate max-w-[70px]">{fleetBatteries[0]?.code.split(' ')[0] || '—'}</span>
                         <span className="truncate max-w-[70px]">{fleetBatteries[Math.floor(fleetBatteries.length / 2)]?.code.split(' ')[0] || '—'}</span>
                         <span className="truncate max-w-[70px]">{fleetBatteries[fleetBatteries.length - 1]?.code.split(' ')[0] || '—'}</span>
@@ -1816,7 +1816,7 @@ export const AdminTechnicalPage: React.FC = () => {
                   {/* Average Mission Completion Time (Last 24h) */}
                   <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col">
                     <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">
-                      <h4 className="text-xs sm:text-sm font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
+                      <h4 className="text-sm font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
                         <TrendingUp className="w-4 h-4 text-cyan-600" />
                         <span>Thời Gian Hoàn Thành Chuyến Trung Bình (24 Giờ)</span>
                       </h4>
@@ -1891,7 +1891,7 @@ export const AdminTechnicalPage: React.FC = () => {
                   {/* Robot Utilization (%) */}
                   <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col">
                     <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">
-                      <h4 className="text-xs sm:text-sm font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
+                      <h4 className="text-sm font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
                         <BarChart3 className="w-4 h-4 text-blue-600" />
                         <span>Hiệu Suất Khai Thác Robot (%)</span>
                       </h4>
@@ -1913,7 +1913,7 @@ export const AdminTechnicalPage: React.FC = () => {
                               onClick={() => showToast(`Hiệu suất ${item.name}: ${utilPercent}%`, 'info')}
                               className="flex-1 flex flex-col items-center gap-1.5 group cursor-pointer"
                             >
-                              <span className="text-[9px] font-mono text-slate-500 opacity-0 group-hover:opacity-100 transition-opacity">
+                              <span className="text-xs font-mono text-slate-500 opacity-0 group-hover:opacity-100 transition-opacity">
                                 {utilPercent}%
                               </span>
                               <div className="w-full bg-slate-100 rounded-t h-28 flex items-end">
@@ -1922,7 +1922,7 @@ export const AdminTechnicalPage: React.FC = () => {
                                   style={{ height: `${utilPercent}%` }}
                                 />
                               </div>
-                              <span className="text-[9px] font-mono text-slate-600 font-bold truncate max-w-[42px]" title={item.name}>
+                              <span className="text-xs font-mono text-slate-600 font-bold truncate max-w-[42px]" title={item.name}>
                                 {item.name.split(' ')[0]}
                               </span>
                             </div>
@@ -1949,7 +1949,7 @@ export const AdminTechnicalPage: React.FC = () => {
                     <div>
                       <span className="text-[11px] font-bold text-slate-500 uppercase font-mono">Tổng Thiết Bị AMR</span>
                       <div className="text-2xl font-black text-slate-900 font-mono tabular-nums mt-0.5">{fleetTelemetrySummary.total}</div>
-                      <span className="text-[11px] text-slate-500">Sẵn sàng: {fleetTelemetrySummary.idle}</span>
+                      <span className="text-xs text-slate-500">Sẵn sàng: {fleetTelemetrySummary.idle}</span>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
                       <Bot className="w-5 h-5" />
@@ -1959,7 +1959,7 @@ export const AdminTechnicalPage: React.FC = () => {
                     <div>
                       <span className="text-[11px] font-bold text-slate-500 uppercase font-mono">Đang Vận Hành</span>
                       <div className="text-2xl font-black text-cyan-600 font-mono tabular-nums mt-0.5">{fleetTelemetrySummary.movingOrActive}</div>
-                      <span className="text-[11px] text-slate-500">Đổi pin: {fleetTelemetrySummary.swapping}</span>
+                      <span className="text-xs text-slate-500">Đổi pin: {fleetTelemetrySummary.swapping}</span>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-cyan-50 text-cyan-600 border border-cyan-100 flex items-center justify-center shrink-0">
                       <Activity className="w-5 h-5" />
@@ -1969,7 +1969,7 @@ export const AdminTechnicalPage: React.FC = () => {
                     <div>
                       <span className="text-[11px] font-bold text-slate-500 uppercase font-mono">Chế Độ Bảo Trì</span>
                       <div className="text-2xl font-black text-amber-600 font-mono tabular-nums mt-0.5">{fleetTelemetrySummary.maintenance}</div>
-                      <span className="text-[11px] text-slate-500">Cảnh báo: {fleetTelemetrySummary.alertState}</span>
+                      <span className="text-xs text-slate-500">Cảnh báo: {fleetTelemetrySummary.alertState}</span>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center shrink-0">
                       <Wrench className="w-5 h-5" />
@@ -1981,7 +1981,7 @@ export const AdminTechnicalPage: React.FC = () => {
                       <div className="text-2xl font-black text-emerald-600 font-mono tabular-nums mt-0.5">
                         {fleetTelemetrySummary.total > 0 ? `${fleetTelemetrySummary.avgBattery}%` : '—'}
                       </div>
-                      <span className="text-[11px] text-slate-500">Pin yếu &lt;20%: {fleetTelemetrySummary.lowBattery}</span>
+                      <span className="text-xs text-slate-500">Pin yếu &lt;20%: {fleetTelemetrySummary.lowBattery}</span>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0">
                       <BatteryCharging className="w-5 h-5" />
@@ -1992,7 +1992,7 @@ export const AdminTechnicalPage: React.FC = () => {
               <div className="flex-1 min-h-0 bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-col gap-3">
                 <div className="shrink-0 flex items-center justify-between pb-2.5 border-b border-slate-200">
                   <div>
-                    <h3 className="text-base font-extrabold text-slate-900 tracking-tight">
+                    <h3 className="text-sm font-extrabold text-slate-900 tracking-tight">
                       Danh Sách Thiết Bị AMR Trong Đội Xe ({amrNodes.length})
                     </h3>
                     <p className="text-xs text-slate-500">Giám sát trạng thái telemetry, firmware, pin LiFePO4 và gửi lệnh trực tiếp.</p>
@@ -2013,7 +2013,7 @@ export const AdminTechnicalPage: React.FC = () => {
                 <div className="flex-1 min-h-0 overflow-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="border-b border-slate-200 text-slate-400 font-mono uppercase text-[10px]">
+                      <tr className="border-b border-slate-200 text-slate-400 font-mono uppercase text-[11px]">
                         <th className="py-2.5 px-3">Mã AMR</th>
                         <th className="py-2.5 px-3">Trạng Thái</th>
                         <th className="py-2.5 px-3">Pin LiFePO4</th>
@@ -2034,7 +2034,7 @@ export const AdminTechnicalPage: React.FC = () => {
                           <tr key={robot.id} className="hover:bg-slate-50 transition-colors">
                             <td className="py-3 px-3 font-mono font-bold text-blue-700">{robot.id} ({robot.name})</td>
                             <td className="py-3 px-3">
-                              <span className={`px-2 py-0.5 rounded-full font-mono text-[10px] font-bold ${robot.status === 'Active' ? 'bg-blue-100 text-blue-800' :
+                              <span className={`px-2 py-0.5 rounded-full font-mono text-[11px] font-bold ${robot.status === 'Active' ? 'bg-blue-100 text-blue-800' :
                                   robot.status === 'Moving' ? 'bg-cyan-100 text-cyan-800' :
                                     robot.status === 'SwappingBattery' ? 'bg-indigo-100 text-indigo-800' :
                                       robot.status === 'Maintenance' ? 'bg-amber-100 text-amber-800 border border-amber-300' :
@@ -2059,7 +2059,7 @@ export const AdminTechnicalPage: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => handleOpenMaintenanceModal(robot)}
-                                className={`px-2.5 py-1 rounded-lg font-bold border cursor-pointer text-[11px] inline-flex items-center gap-1 transition-colors ${robot.status === 'Maintenance'
+                                className={`px-2.5 py-1 rounded-lg font-bold border cursor-pointer text-xs inline-flex items-center gap-1 transition-colors ${robot.status === 'Maintenance'
                                     ? 'bg-amber-100 hover:bg-amber-200 text-amber-800 border-amber-300'
                                     : 'bg-amber-50 hover:bg-amber-100 text-amber-700 border-amber-200'
                                   }`}
@@ -2071,14 +2071,14 @@ export const AdminTechnicalPage: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => handleSendToDock(robot.id)}
-                                className="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold border border-blue-200 cursor-pointer text-[11px]"
+                                className="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold border border-blue-200 cursor-pointer text-xs"
                               >
                                 Về Trạm Thay Pin
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handlePauseAmr(robot.id)}
-                                className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer text-[11px]"
+                                className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer text-xs"
                               >
                                 {robot.status === 'Idle' ? 'Chạy' : 'Dừng'}
                               </button>
@@ -2115,7 +2115,7 @@ export const AdminTechnicalPage: React.FC = () => {
                     <div>
                       <span className="text-[11px] font-bold text-slate-500 uppercase font-mono">Tổng Lệnh Trong Hàng Đợi</span>
                       <div className="text-2xl font-black text-slate-900 font-mono tabular-nums mt-0.5">{missions.length}</div>
-                      <span className="text-[11px] text-slate-500">Hôm nay: {missionStats?.totalToday ?? missions.length}</span>
+                      <span className="text-xs text-slate-500">Hôm nay: {missionStats?.totalToday ?? missions.length}</span>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
                       <Navigation className="w-5 h-5" />
@@ -2127,7 +2127,7 @@ export const AdminTechnicalPage: React.FC = () => {
                       <div className="text-2xl font-black text-cyan-600 font-mono tabular-nums mt-0.5">
                         {missions.filter((m) => m.status === 'running').length}
                       </div>
-                      <span className="text-[11px] text-slate-500">Đang chờ: {missions.filter((m) => m.status === 'queued').length}</span>
+                      <span className="text-xs text-slate-500">Đang chờ: {missions.filter((m) => m.status === 'queued').length}</span>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-cyan-50 text-cyan-600 border border-cyan-100 flex items-center justify-center shrink-0">
                       <Clock className="w-5 h-5" />
@@ -2139,7 +2139,7 @@ export const AdminTechnicalPage: React.FC = () => {
                       <div className="text-2xl font-black text-rose-600 font-mono tabular-nums mt-0.5">
                         {missions.filter((m) => m.priority === 'Cao').length}
                       </div>
-                      <span className="text-[11px] text-slate-500">Xử lý tuyến ưu tiên</span>
+                      <span className="text-xs text-slate-500">Xử lý tuyến ưu tiên</span>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 border border-rose-100 flex items-center justify-center shrink-0">
                       <TrendingUp className="w-5 h-5" />
@@ -2151,7 +2151,7 @@ export const AdminTechnicalPage: React.FC = () => {
                       <div className="text-2xl font-black text-emerald-600 font-mono tabular-nums mt-0.5">
                         {missionStats?.completed ?? 0}
                       </div>
-                      <span className="text-[11px] text-slate-500">Lỗi: {missionStats?.failed ?? 0} • Hủy: {missionStats?.cancelled ?? 0}</span>
+                      <span className="text-xs text-slate-500">Lỗi: {missionStats?.failed ?? 0} • Hủy: {missionStats?.cancelled ?? 0}</span>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0">
                       <CheckCircle2 className="w-5 h-5" />
@@ -2162,7 +2162,7 @@ export const AdminTechnicalPage: React.FC = () => {
               <div className="flex-1 min-h-0 bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-col gap-3">
                 <div className="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-slate-200">
                   <div>
-                    <h3 className="text-base font-extrabold text-slate-900 tracking-tight">Quản Lý Toàn Bộ Nhiệm Vụ Điều Phối</h3>
+                    <h3 className="text-sm font-extrabold text-slate-900 tracking-tight">Quản Lý Toàn Bộ Nhiệm Vụ Điều Phối</h3>
                     <p className="text-xs text-slate-500">Giám sát các hành trình đang chạy và xếp thứ tự ưu tiên hàng đợi.</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -2214,13 +2214,13 @@ export const AdminTechnicalPage: React.FC = () => {
                         <div className="flex-1">
                           <div className="flex items-center gap-2 mb-1">
                             <span className="font-mono font-bold text-xs text-blue-700">{m.id}</span>
-                            <span className={`text-[10px] font-bold px-2 py-0.2 rounded-full ${m.priority === 'Cao' ? 'bg-rose-100 text-rose-800' : 'bg-slate-200 text-slate-700'
+                            <span className={`text-[11px] font-bold px-2 py-0.2 rounded-full ${m.priority === 'Cao' ? 'bg-rose-100 text-rose-800' : 'bg-slate-200 text-slate-700'
                               }`}>
                               Ưu Tiên: {m.priority}
                             </span>
-                            <span className="text-[10px] font-mono text-slate-500">Gán cho: <strong>{m.assignedTo}</strong></span>
+                            <span className="text-xs font-mono text-slate-500">Gán cho: <strong>{m.assignedTo}</strong></span>
                           </div>
-                          <div className="font-bold text-slate-900 text-sm">{m.title}</div>
+                          <div className="font-bold text-slate-900 text-xs">{m.title}</div>
                           <div className="text-xs text-slate-500 mt-0.5">Đích đến: <strong>{m.destination}</strong> • ETA: <strong>{m.eta}</strong></div>
                         </div>
 
@@ -2299,11 +2299,11 @@ export const AdminTechnicalPage: React.FC = () => {
                 <div className="shrink-0 grid grid-cols-2 xl:grid-cols-4 gap-3">
                   <div className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm flex items-start justify-between gap-2.5">
                     <div className="space-y-0.5 min-w-0">
-                      <span className="text-[10px] font-bold text-slate-500 uppercase font-mono block truncate">Tổng Nhiệm Vụ Hôm Nay</span>
+                      <span className="text-[11px] font-bold text-slate-500 uppercase font-mono block truncate">Tổng Nhiệm Vụ Hôm Nay</span>
                       <div className="text-xl sm:text-2xl font-black font-mono text-slate-900 tabular-nums">
                         {missionStats?.totalToday ?? missions.length}
                       </div>
-                      <p className="text-[11px] text-slate-600 font-medium tabular-nums truncate">
+                      <p className="text-xs text-slate-600 font-medium tabular-nums truncate">
                         Hoàn tất: <strong className="text-emerald-600">{missionStats?.completed ?? 0}</strong> • Chạy: <strong className="text-blue-600">{missionStats?.active ?? missions.filter((m) => m.status === 'running').length}</strong>
                       </p>
                     </div>
@@ -2314,11 +2314,11 @@ export const AdminTechnicalPage: React.FC = () => {
 
                   <div className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm flex items-start justify-between gap-2.5">
                     <div className="space-y-0.5 min-w-0">
-                      <span className="text-[10px] font-bold text-slate-500 uppercase font-mono block truncate">Thời Gian Hoàn Thành TB</span>
+                      <span className="text-[11px] font-bold text-slate-500 uppercase font-mono block truncate">Thời Gian Hoàn Thành TB</span>
                       <div className="text-xl sm:text-2xl font-black font-mono text-cyan-700 tabular-nums">
                         {avgCompletionDuration}
                       </div>
-                      <p className="text-[11px] text-slate-600 font-medium tabular-nums truncate">
+                      <p className="text-xs text-slate-600 font-medium tabular-nums truncate">
                         Lỗi: <strong className="text-rose-600">{missionStats?.failed ?? 0}</strong> • Hủy: <strong>{missionStats?.cancelled ?? 0}</strong>
                       </p>
                     </div>
@@ -2329,11 +2329,11 @@ export const AdminTechnicalPage: React.FC = () => {
 
                   <div className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm flex items-start justify-between gap-2.5">
                     <div className="space-y-0.5 min-w-0">
-                      <span className="text-[10px] font-bold text-slate-500 uppercase font-mono block truncate">Hiệu Suất Khai Thác TB</span>
+                      <span className="text-[11px] font-bold text-slate-500 uppercase font-mono block truncate">Hiệu Suất Khai Thác TB</span>
                       <div className="text-xl sm:text-2xl font-black font-mono text-blue-700 tabular-nums">
                         {amrNodes.length > 0 ? `${avgFleetUtilization}%` : '0%'}
                       </div>
-                      <p className="text-[11px] text-slate-600 font-medium tabular-nums truncate">
+                      <p className="text-xs text-slate-600 font-medium tabular-nums truncate">
                         <strong className="text-blue-700">{fleetTelemetrySummary.movingOrActive}</strong>/{fleetTelemetrySummary.total} AMR hoạt động
                       </p>
                     </div>
@@ -2344,11 +2344,11 @@ export const AdminTechnicalPage: React.FC = () => {
 
                   <div className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm flex items-start justify-between gap-2.5">
                     <div className="space-y-0.5 min-w-0">
-                      <span className="text-[10px] font-bold text-slate-500 uppercase font-mono block truncate">Pin LiFePO4 Trung Bình</span>
+                      <span className="text-[11px] font-bold text-slate-500 uppercase font-mono block truncate">Pin LiFePO4 Trung Bình</span>
                       <div className={`text-xl sm:text-2xl font-black font-mono tabular-nums ${fleetTelemetrySummary.avgBattery < 20 && fleetTelemetrySummary.total > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
                         {fleetTelemetrySummary.total > 0 ? `${fleetTelemetrySummary.avgBattery}%` : '—'}
                       </div>
-                      <p className="text-[11px] text-slate-600 font-medium tabular-nums truncate">
+                      <p className="text-xs text-slate-600 font-medium tabular-nums truncate">
                         Pin &lt;20%: <strong className={fleetTelemetrySummary.lowBattery > 0 ? 'text-rose-600' : 'text-slate-800'}>{fleetTelemetrySummary.lowBattery}</strong> • Cảnh báo: <strong>{alerts.length}</strong>
                       </p>
                     </div>
@@ -2365,11 +2365,11 @@ export const AdminTechnicalPage: React.FC = () => {
                     <div className="shrink-0 bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm flex flex-col gap-2">
                       <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                         <div>
-                          <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                          <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
                             <TrendingUp className="w-4 h-4 text-blue-600" />
                             <span>Nhịp Độ Hoàn Thành Nhiệm Vụ (24 Giờ)</span>
                           </h3>
-                          <p className="text-[11px] text-slate-500">Tổng hợp thống kê nhiệm vụ theo ca phục vụ.</p>
+                          <p className="text-xs text-slate-500">Tổng hợp thống kê nhiệm vụ theo ca phục vụ.</p>
                         </div>
                         <span className="text-xs font-mono font-bold text-cyan-700 bg-cyan-50 px-2.5 py-0.5 rounded-lg border border-cyan-200">
                           {avgCompletionDuration}
@@ -2422,20 +2422,20 @@ export const AdminTechnicalPage: React.FC = () => {
 
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1.5 border-t border-slate-100 text-xs">
                         <div className="px-2.5 py-1.5 rounded-xl bg-emerald-50/70 border border-emerald-200/70 flex items-center justify-between">
-                          <span className="text-[10px] font-bold text-emerald-700 uppercase font-mono">Hoàn thành</span>
-                          <div className="text-sm font-black text-emerald-800 font-mono tabular-nums">{missionStats?.completed ?? 0}</div>
+                          <span className="text-[11px] font-bold text-emerald-700 uppercase font-mono">Hoàn thành</span>
+                          <div className="text-xs font-black text-emerald-800 font-mono tabular-nums">{missionStats?.completed ?? 0}</div>
                         </div>
                         <div className="px-2.5 py-1.5 rounded-xl bg-blue-50/70 border border-blue-200/70 flex items-center justify-between">
-                          <span className="text-[10px] font-bold text-blue-700 uppercase font-mono">Đang chạy</span>
-                          <div className="text-sm font-black text-blue-800 font-mono tabular-nums">{missionStats?.active ?? missions.filter((m) => m.status === 'running').length}</div>
+                          <span className="text-[11px] font-bold text-blue-700 uppercase font-mono">Đang chạy</span>
+                          <div className="text-xs font-black text-blue-800 font-mono tabular-nums">{missionStats?.active ?? missions.filter((m) => m.status === 'running').length}</div>
                         </div>
                         <div className="px-2.5 py-1.5 rounded-xl bg-amber-50/70 border border-amber-200/70 flex items-center justify-between">
-                          <span className="text-[10px] font-bold text-amber-700 uppercase font-mono">Hàng đợi</span>
-                          <div className="text-sm font-black text-amber-800 font-mono tabular-nums">{missions.filter((m) => m.status === 'queued').length}</div>
+                          <span className="text-[11px] font-bold text-amber-700 uppercase font-mono">Hàng đợi</span>
+                          <div className="text-xs font-black text-amber-800 font-mono tabular-nums">{missions.filter((m) => m.status === 'queued').length}</div>
                         </div>
                         <div className="px-2.5 py-1.5 rounded-xl bg-rose-50/70 border border-rose-200/70 flex items-center justify-between">
-                          <span className="text-[10px] font-bold text-rose-700 uppercase font-mono">Lỗi / Hủy</span>
-                          <div className="text-sm font-black text-rose-800 font-mono tabular-nums">{(missionStats?.failed ?? 0) + (missionStats?.cancelled ?? 0)}</div>
+                          <span className="text-[11px] font-bold text-rose-700 uppercase font-mono">Lỗi / Hủy</span>
+                          <div className="text-xs font-black text-rose-800 font-mono tabular-nums">{(missionStats?.failed ?? 0) + (missionStats?.cancelled ?? 0)}</div>
                         </div>
                       </div>
                     </div>
@@ -2443,11 +2443,11 @@ export const AdminTechnicalPage: React.FC = () => {
                     <div className="flex-1 min-h-0 bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm flex flex-col gap-2">
                       <div className="shrink-0 flex items-center justify-between pb-2 border-b border-slate-100">
                         <div>
-                          <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                          <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
                             <Bot className="w-4 h-4 text-blue-600" />
                             <span>Chi Tiết Hiệu Suất &amp; Tải Nhiệm Vụ Từng AMR</span>
                           </h3>
-                          <p className="text-[11px] text-slate-500">Hiệu suất vận hành ước tính theo số nhiệm vụ và trạng thái telemetry thực tế.</p>
+                          <p className="text-xs text-slate-500">Hiệu suất vận hành ước tính theo số nhiệm vụ và trạng thái telemetry thực tế.</p>
                         </div>
                         <button
                           type="button"
@@ -2470,7 +2470,7 @@ export const AdminTechnicalPage: React.FC = () => {
                         <div className="flex-1 min-h-0 overflow-auto">
                           <table className="w-full text-left text-xs">
                             <thead className="sticky top-0 bg-white z-10">
-                              <tr className="border-b border-slate-200 text-slate-400 font-mono uppercase text-[10px]">
+                              <tr className="border-b border-slate-200 text-slate-400 font-mono uppercase text-[11px]">
                                 <th className="py-1.5 px-2">Robot AMR</th>
                                 <th className="py-1.5 px-2">Trạng thái</th>
                                 <th className="py-1.5 px-2">Pin</th>
@@ -2485,7 +2485,7 @@ export const AdminTechnicalPage: React.FC = () => {
                                     {r.id} <span className="text-slate-500 font-sans font-medium">({r.name})</span>
                                   </td>
                                   <td className="py-1.5 px-2 whitespace-nowrap">
-                                    <span className={`px-2 py-0.5 rounded-full font-mono text-[10px] font-bold ${
+                                    <span className={`px-2 py-0.5 rounded-full font-mono text-[11px] font-bold ${
                                       r.status === 'Moving' || r.status === 'Active'
                                         ? 'bg-blue-100 text-blue-800'
                                         : r.status === 'SwappingBattery'
@@ -2509,7 +2509,7 @@ export const AdminTechnicalPage: React.FC = () => {
                                     </div>
                                   </td>
                                   <td className="py-1.5 px-2 text-slate-600 max-w-[180px] truncate" title={r.mission}>
-                                    {r.mission} <span className="font-mono text-[10px] text-slate-400">• {r.speed}</span>
+                                    {r.mission} <span className="font-mono text-xs text-slate-400">• {r.speed}</span>
                                   </td>
                                 </tr>
                               ))}
@@ -2525,18 +2525,18 @@ export const AdminTechnicalPage: React.FC = () => {
                     <div className="shrink-0 bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm flex flex-col gap-2.5">
                       <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                         <div>
-                          <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                          <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
                             <Activity className="w-4 h-4 text-emerald-600" />
                             <span>Phân Bổ Trạng Thái &amp; Pin Đội Xe</span>
                           </h3>
-                          <p className="text-[11px] text-slate-500">Tình trạng vận hành và dung lượng pin LiFePO4 hiện thời.</p>
+                          <p className="text-xs text-slate-500">Tình trạng vận hành và dung lượng pin LiFePO4 hiện thời.</p>
                         </div>
-                        <span className="text-[11px] font-mono font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-lg border border-slate-200 tabular-nums shrink-0">
+                        <span className="text-xs font-mono font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-lg border border-slate-200 tabular-nums shrink-0">
                           {fleetTelemetrySummary.total} Robot
                         </span>
                       </div>
 
-                      <div className="space-y-1.5 text-[11px]">
+                      <div className="space-y-1.5 text-xs">
                         {[
                           { label: 'Đang chạy / Giao món', count: fleetTelemetrySummary.movingOrActive, bar: 'bg-blue-600', text: 'text-blue-700' },
                           { label: 'Sẵn sàng tại bếp (Idle)', count: fleetTelemetrySummary.idle, bar: 'bg-emerald-500', text: 'text-emerald-700' },
@@ -2562,21 +2562,21 @@ export const AdminTechnicalPage: React.FC = () => {
                       </div>
 
                       <div className="pt-2 border-t border-slate-100 space-y-1.5">
-                        <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">
+                        <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-400">
                           Phân Tầng Mức Pin LiFePO4
                         </span>
                         <div className="grid grid-cols-3 gap-2 text-xs">
                           <div className="p-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-center">
-                            <div className="text-sm font-black text-emerald-700 font-mono tabular-nums">{fleetTelemetrySummary.highBattery}</div>
-                            <div className="text-[10px] text-emerald-700 font-semibold">&ge; 50% Pin</div>
+                            <div className="text-xs font-black text-emerald-700 font-mono tabular-nums">{fleetTelemetrySummary.highBattery}</div>
+                            <div className="text-xs text-emerald-700 font-semibold">&ge; 50% Pin</div>
                           </div>
                           <div className="p-1.5 rounded-xl bg-amber-50 border border-amber-200 text-center">
-                            <div className="text-sm font-black text-amber-700 font-mono tabular-nums">{fleetTelemetrySummary.midBattery}</div>
-                            <div className="text-[10px] text-amber-700 font-semibold">20% – 49%</div>
+                            <div className="text-xs font-black text-amber-700 font-mono tabular-nums">{fleetTelemetrySummary.midBattery}</div>
+                            <div className="text-xs text-amber-700 font-semibold">20% – 49%</div>
                           </div>
                           <div className="p-1.5 rounded-xl bg-rose-50 border border-rose-200 text-center">
-                            <div className="text-sm font-black text-rose-700 font-mono tabular-nums">{fleetTelemetrySummary.lowBattery}</div>
-                            <div className="text-[10px] text-rose-700 font-semibold">&lt; 20% Cần Đổi</div>
+                            <div className="text-xs font-black text-rose-700 font-mono tabular-nums">{fleetTelemetrySummary.lowBattery}</div>
+                            <div className="text-xs text-rose-700 font-semibold">&lt; 20% Cần Đổi</div>
                           </div>
                         </div>
                       </div>
@@ -2585,11 +2585,11 @@ export const AdminTechnicalPage: React.FC = () => {
                     <div className="flex-1 min-h-0 bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm flex flex-col gap-2">
                       <div className="shrink-0 flex items-center justify-between pb-2 border-b border-slate-100">
                         <div>
-                          <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                          <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
                             <MapPin className="w-4 h-4 text-purple-600" />
                             <span>Độ Phủ Trạm Drop-off Theo Khu Vực</span>
                           </h3>
-                          <p className="text-[11px] text-slate-500">Thống kê bàn ăn đã gán trạm dừng robot (F-09) theo khu vực.</p>
+                          <p className="text-xs text-slate-500">Thống kê bàn ăn đã gán trạm dừng robot (F-09) theo khu vực.</p>
                         </div>
                         <button
                           type="button"
@@ -2619,14 +2619,14 @@ export const AdminTechnicalPage: React.FC = () => {
                               <div key={z.zone} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1 text-xs">
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="font-bold text-slate-800 truncate">{z.zone}</span>
-                                  <span className="font-mono text-[11px] font-bold text-purple-700 tabular-nums shrink-0">
+                                  <span className="font-mono text-xs font-bold text-purple-700 tabular-nums shrink-0">
                                     {z.withStation}/{z.total} Đã gán trạm ({stationPct}%)
                                   </span>
                                 </div>
                                 <div className="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
                                   <div className="h-full rounded-full bg-purple-600 transition-all duration-300" style={{ width: `${stationPct}%` }} />
                                 </div>
-                                <div className="flex items-center justify-between text-[11px] text-slate-500">
+                                <div className="flex items-center justify-between text-xs text-slate-500">
                                   <span>Tổng số bàn: <strong className="text-slate-700">{z.total}</strong></span>
                                   <span>Đang phục vụ / có khách: <strong className="text-blue-600">{z.busy}</strong></span>
                                 </div>
@@ -2670,7 +2670,7 @@ export const AdminTechnicalPage: React.FC = () => {
                           <Sliders className="w-4 h-4 text-blue-600" />
                           <span>Cấu Hình Vận Hành Cảm Biến &amp; Điều Hướng</span>
                         </h3>
-                        <p className="text-[11px] text-slate-500 mt-0.5">
+                        <p className="text-xs text-slate-500 mt-0.5">
                           Bộ tham số tiêu chuẩn cho điều hướng tự hành, ngưỡng an toàn lối hẹp và cơ chế bàn giao.
                         </p>
                       </div>
@@ -2680,7 +2680,7 @@ export const AdminTechnicalPage: React.FC = () => {
                       <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/90 flex flex-col justify-between gap-1.5">
                         <div>
                           <span className="font-bold text-slate-800 block">Tần Số Quét Cảm Biến</span>
-                          <span className="text-[11px] text-slate-500">Tần số thu nhận dữ liệu quét 360 độ</span>
+                          <span className="text-xs text-slate-500">Tần số thu nhận dữ liệu quét 360 độ</span>
                         </div>
                         <span className="self-start font-mono font-bold text-blue-700 bg-white px-2 py-0.5 rounded-lg border border-slate-200">
                           20 Hz (Chuẩn)
@@ -2690,7 +2690,7 @@ export const AdminTechnicalPage: React.FC = () => {
                       <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/90 flex flex-col justify-between gap-1.5">
                         <div>
                           <span className="font-bold text-slate-800 block">Khoảng Cách An Toàn Phanh Dừng</span>
-                          <span className="text-[11px] text-slate-500">Vùng đệm giảm tốc &amp; dừng tự động</span>
+                          <span className="text-xs text-slate-500">Vùng đệm giảm tốc &amp; dừng tự động</span>
                         </div>
                         <span className="self-start font-mono font-bold text-blue-700 bg-white px-2 py-0.5 rounded-lg border border-slate-200">
                           0.45 m
@@ -2700,7 +2700,7 @@ export const AdminTechnicalPage: React.FC = () => {
                       <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/90 flex flex-col justify-between gap-1.5">
                         <div>
                           <span className="font-bold text-slate-800 block">Ngưỡng Lối Đi Hẹp (Trạm Trung Chuyển)</span>
-                          <span className="text-[11px] text-slate-500">Bàn có lối đi hẹp hơn ngưỡng sẽ gán trạm dừng F-09</span>
+                          <span className="text-xs text-slate-500">Bàn có lối đi hẹp hơn ngưỡng sẽ gán trạm dừng F-09</span>
                         </div>
                         <span className="self-start font-mono font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-lg border border-amber-200">
                           &lt; 0.80 m (F-09)
@@ -2710,7 +2710,7 @@ export const AdminTechnicalPage: React.FC = () => {
                       <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/90 flex flex-col justify-between gap-1.5">
                         <div>
                           <span className="font-bold text-slate-800 block">Chốt An Toàn Khi Đã Tới Bàn Cũ</span>
-                          <span className="text-[11px] text-slate-500">Khóa động cơ khi nhận lệnh chuyển bàn tại điểm dừng</span>
+                          <span className="text-xs text-slate-500">Khóa động cơ khi nhận lệnh chuyển bàn tại điểm dừng</span>
                         </div>
                         <span className="self-start font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-200">
                           Đang Bật
@@ -2723,7 +2723,7 @@ export const AdminTechnicalPage: React.FC = () => {
                             <Layers className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
                             <span>Cấu Hình Khay Giao Món Phần Cứng</span>
                           </span>
-                          <span className="text-[11px] text-slate-500">Số tầng khay mở tiêu chuẩn trên thân robot</span>
+                          <span className="text-xs text-slate-500">Số tầng khay mở tiêu chuẩn trên thân robot</span>
                         </div>
                         <span className="self-start font-mono font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-lg border border-indigo-200">
                           2 tầng khay mở (Khay 1 &amp; Khay 2)
@@ -2736,7 +2736,7 @@ export const AdminTechnicalPage: React.FC = () => {
                             <KeyRound className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                             <span>Khóa Bảo Trì An Toàn (LOTO)</span>
                           </span>
-                          <span className="text-[11px] text-slate-500">Xác thực mã PIN cá nhân của Kỹ thuật viên hoặc Quản trị viên</span>
+                          <span className="text-xs text-slate-500">Xác thực mã PIN cá nhân của Kỹ thuật viên hoặc Quản trị viên</span>
                         </div>
                         <span className="self-start font-mono font-bold text-slate-700 bg-white px-2 py-0.5 rounded-lg border border-slate-200">
                           Định danh chủ khóa • Ghi đè Admin có lý do
@@ -2752,7 +2752,7 @@ export const AdminTechnicalPage: React.FC = () => {
                         <Zap className="w-4 h-4 text-amber-500" />
                         <span>Điều Khiển Chế Độ Vận Hành &amp; Thao Tác Nhanh</span>
                       </h3>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
+                      <p className="text-xs text-slate-500 mt-0.5">
                         Can thiệp trực tiếp trạng thái mô phỏng, dừng khẩn cấp E-Stop hoặc chuyển nhanh sang quản lý bản đồ và đồng bộ dữ liệu quán.
                       </p>
                     </div>
@@ -2775,7 +2775,7 @@ export const AdminTechnicalPage: React.FC = () => {
                       >
                         <div>
                           <div className="font-bold">Mô Phỏng Chuyển Động AMR</div>
-                          <div className="text-[11px] opacity-80">
+                          <div className="text-xs opacity-80">
                             {isSimulationRunning ? 'Đang chạy — bấm để tạm dừng' : 'Đang tạm dừng — bấm để bật lại'}
                           </div>
                         </div>
@@ -2803,7 +2803,7 @@ export const AdminTechnicalPage: React.FC = () => {
                           <div className="font-bold">
                             {emergencyStop ? 'Khôi Phục Từ Trạng Thái E-Stop' : 'Kích Hoạt Dừng Khẩn Cấp (E-Stop)'}
                           </div>
-                          <div className="text-[11px] opacity-85">
+                          <div className="text-xs opacity-85">
                             {emergencyStop ? 'Toàn đội xe đang khóa phanh dừng' : 'Phanh dừng ngay lập tức toàn bộ AMR'}
                           </div>
                         </div>
@@ -2817,7 +2817,7 @@ export const AdminTechnicalPage: React.FC = () => {
                       >
                         <div>
                           <div className="font-bold text-slate-800">Nạp Bản Đồ &amp; Điểm Dừng</div>
-                          <div className="text-[11px] text-slate-500">Quản lý trạm bếp, bàn ăn &amp; Trạm Thay Pin</div>
+                          <div className="text-xs text-slate-500">Quản lý trạm bếp, bàn ăn &amp; Trạm Thay Pin</div>
                         </div>
                         <MapPin className="w-4 h-4 text-purple-600 shrink-0" />
                       </button>
@@ -2829,7 +2829,7 @@ export const AdminTechnicalPage: React.FC = () => {
                       >
                         <div>
                           <div className="font-bold text-slate-800">Kiểm Tra Lưu Trữ &amp; Đồng Bộ Quán</div>
-                          <div className="text-[11px] text-slate-500">Đối chiếu dữ liệu trạm quán và hệ thống trung tâm</div>
+                          <div className="text-xs text-slate-500">Đối chiếu dữ liệu trạm quán và hệ thống trung tâm</div>
                         </div>
                         <Database className="w-4 h-4 text-cyan-600 shrink-0" />
                       </button>
@@ -2851,7 +2851,7 @@ export const AdminTechnicalPage: React.FC = () => {
                       <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
                         <div>
                           <span className="font-bold text-slate-800 block">Mạng Điều Hướng Nội Bộ Tại Quán</span>
-                          <span className="text-[11px] text-slate-500">Kênh truyền tín hiệu điều khiển đội robot</span>
+                          <span className="text-xs text-slate-500">Kênh truyền tín hiệu điều khiển đội robot</span>
                         </div>
                         <span className="font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
                           Sẵn sàng
@@ -2861,7 +2861,7 @@ export const AdminTechnicalPage: React.FC = () => {
                       <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
                         <div>
                           <span className="font-bold text-slate-800 block">Chi Nhánh Đang Giám Sát</span>
-                          <span className="text-[11px] text-slate-500">Cách ly dữ liệu đa thuê bao</span>
+                          <span className="text-xs text-slate-500">Cách ly dữ liệu đa thuê bao</span>
                         </div>
                         <span className="font-mono font-bold text-slate-800 bg-white px-2 py-0.5 rounded border border-slate-200 truncate max-w-[160px]">
                           {currentUser?.tenantName || (tenantSlug ? tenantSlug.toUpperCase() : 'VORA Fleet')}
@@ -2871,19 +2871,19 @@ export const AdminTechnicalPage: React.FC = () => {
 
                     <div className="grid grid-cols-2 gap-2 text-xs">
                       <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                        <span className="text-[10px] font-mono text-slate-500 uppercase font-bold">Robot AMR</span>
+                        <span className="text-[11px] font-mono text-slate-500 uppercase font-bold">Robot AMR</span>
                         <div className="text-lg font-black font-mono text-slate-900 tabular-nums">{amrNodes.length}</div>
                       </div>
                       <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                        <span className="text-[10px] font-mono text-slate-500 uppercase font-bold">Bàn Phục Vụ</span>
+                        <span className="text-[11px] font-mono text-slate-500 uppercase font-bold">Bàn Phục Vụ</span>
                         <div className="text-lg font-black font-mono text-slate-900 tabular-nums">{tables.length}</div>
                       </div>
                       <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                        <span className="text-[10px] font-mono text-slate-500 uppercase font-bold">Hàng Đợi Lệnh</span>
+                        <span className="text-[11px] font-mono text-slate-500 uppercase font-bold">Hàng Đợi Lệnh</span>
                         <div className="text-lg font-black font-mono text-blue-700 tabular-nums">{missions.length}</div>
                       </div>
                       <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                        <span className="text-[10px] font-mono text-slate-500 uppercase font-bold">Cảnh Báo Mở</span>
+                        <span className="text-[11px] font-mono text-slate-500 uppercase font-bold">Cảnh Báo Mở</span>
                         <div className="text-lg font-black font-mono text-amber-700 tabular-nums">{alerts.length}</div>
                       </div>
                     </div>
@@ -2899,7 +2899,7 @@ export const AdminTechnicalPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setActiveSubTab('robots')}
-                        className="text-[11px] font-bold text-blue-600 hover:underline cursor-pointer"
+                        className="text-xs font-bold text-blue-600 hover:underline cursor-pointer"
                       >
                         Xem tất cả ({amrNodes.length})
                       </button>
@@ -2920,14 +2920,14 @@ export const AdminTechnicalPage: React.FC = () => {
                               <div className="font-mono font-bold text-slate-900 truncate">
                                 {robot.id} <span className="text-slate-500 font-sans font-normal">({robot.name})</span>
                               </div>
-                              <div className="text-[11px] text-slate-500 font-mono">
+                              <div className="text-xs text-slate-500 font-mono">
                                 Pin: {robot.battery}% • {robot.status === 'Maintenance' ? 'ĐANG BẢO TRÌ' : robot.status.toUpperCase()}
                               </div>
                             </div>
                             <button
                               type="button"
                               onClick={() => handleOpenMaintenanceModal(robot)}
-                              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border shrink-0 cursor-pointer transition-colors ${
+                              className={`px-2.5 py-1 rounded-lg text-xs font-bold border shrink-0 cursor-pointer transition-colors ${
                                 robot.status === 'Maintenance'
                                   ? 'bg-amber-100 text-amber-800 border-amber-300 hover:bg-amber-200'
                                   : 'bg-white text-slate-700 border-slate-200 hover:bg-amber-50 hover:text-amber-700 hover:border-amber-200'
@@ -2977,7 +2977,7 @@ export const AdminTechnicalPage: React.FC = () => {
                             <span className="font-bold text-xs text-slate-700 block">
                               Ngưỡng Pin Cảnh Báo Thay Pin
                             </span>
-                            <span className="text-[11px] text-slate-500">
+                            <span className="text-xs text-slate-500">
                               Giới hạn an toàn: {minBattery}% – {maxBattery}%. Robot dưới ngưỡng sẽ báo thay pin.
                             </span>
                           </div>
@@ -2996,7 +2996,7 @@ export const AdminTechnicalPage: React.FC = () => {
                               disabled={opConfigLoading || opConfigSaving}
                               className="w-14 bg-transparent font-mono font-bold text-xs text-slate-900 focus:outline-none text-right tabular-nums"
                             />
-                            <span className="text-[11px] text-slate-500 font-medium">%</span>
+                            <span className="text-xs text-slate-500 font-medium">%</span>
                           </div>
                         </div>
 
@@ -3005,7 +3005,7 @@ export const AdminTechnicalPage: React.FC = () => {
                             <span className="font-bold text-xs text-slate-700 block">
                               Tốc Độ Di Chuyển Tối Đa
                             </span>
-                            <span className="text-[11px] text-slate-500">
+                            <span className="text-xs text-slate-500">
                               Giới hạn an toàn: {minSpeed} – {maxSpeed} m/s, tùy độ rộng lối đi.
                             </span>
                           </div>
@@ -3024,7 +3024,7 @@ export const AdminTechnicalPage: React.FC = () => {
                               disabled={opConfigLoading || opConfigSaving}
                               className="w-14 bg-transparent font-mono font-bold text-xs text-slate-900 focus:outline-none text-right tabular-nums"
                             />
-                            <span className="text-[11px] text-slate-500 font-medium">m/s</span>
+                            <span className="text-xs text-slate-500 font-medium">m/s</span>
                           </div>
                         </div>
 
@@ -3033,7 +3033,7 @@ export const AdminTechnicalPage: React.FC = () => {
                             <span className="font-bold text-xs text-slate-700 block">
                               Thời Gian Giữ Phanh Khẩn Cấp
                             </span>
-                            <span className="text-[11px] text-slate-500">
+                            <span className="text-xs text-slate-500">
                               Giới hạn an toàn: {minEstop} – {maxEstop} giây trước khi cho phép mở khóa.
                             </span>
                           </div>
@@ -3052,7 +3052,7 @@ export const AdminTechnicalPage: React.FC = () => {
                               disabled={opConfigLoading || opConfigSaving}
                               className="w-14 bg-transparent font-mono font-bold text-xs text-slate-900 focus:outline-none text-right tabular-nums"
                             />
-                            <span className="text-[11px] text-slate-500 font-medium">giây</span>
+                            <span className="text-xs text-slate-500 font-medium">giây</span>
                           </div>
                         </div>
                       </div>
@@ -3074,7 +3074,7 @@ export const AdminTechnicalPage: React.FC = () => {
                       )}
 
                       <div className="pt-2.5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100">
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-xs text-slate-500">
                           {opConfigLoading
                             ? 'Đang tải cấu hình...'
                             : operationalConfig && formattedUpdatedAt
@@ -3226,7 +3226,7 @@ export const AdminTechnicalPage: React.FC = () => {
                   <Wrench className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-extrabold text-slate-900">
+                  <h3 className="text-sm font-extrabold text-slate-900">
                     Chế Độ Bảo Trì Kỹ Thuật Viên
                   </h3>
                   <p className="text-xs text-slate-500">
@@ -3246,7 +3246,7 @@ export const AdminTechnicalPage: React.FC = () => {
             {/* Target Robot Information Card */}
             <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between text-xs">
               <div className="space-y-0.5">
-                <div className="font-bold text-slate-800 text-sm">
+                <div className="font-bold text-slate-800 text-xs">
                   {targetRobotForMaintenance.name} ({targetRobotForMaintenance.id})
                 </div>
                 <div className="text-slate-500 flex items-center gap-3">
@@ -3277,12 +3277,12 @@ export const AdminTechnicalPage: React.FC = () => {
                         : 'Robot đang trong chế độ bảo trì kỹ thuật'}
                   </p>
                   {maintenanceLockInfo && (
-                    <p className="font-mono text-[11px] text-amber-800">
+                    <p className="font-mono text-xs text-amber-800">
                       Bắt đầu lúc {new Date(maintenanceLockInfo.lockedAtUtc).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
                       {maintenanceLockInfo.reason ? ` • Lý do: ${maintenanceLockInfo.reason}` : ''}
                     </p>
                   )}
-                  <p className="text-amber-800/90 text-[11px]">
+                  <p className="text-amber-800/90 text-xs">
                     Phanh điện từ đã mở. Chỉ đúng người giữ khóa (hoặc Quản trị viên xác nhận ghi đè có lý do) mới được kết thúc bảo trì và khóa phanh.
                   </p>
                 </div>
@@ -3292,7 +3292,7 @@ export const AdminTechnicalPage: React.FC = () => {
                 <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
                 <div className="space-y-1">
                   <p className="font-bold">Khóa bảo trì an toàn (Lockout / Tagout)</p>
-                  <p className="text-blue-800/90 text-[11px]">
+                  <p className="text-blue-800/90 text-xs">
                     Khi kích hoạt, robot sẽ tạm dừng mọi điều phối tự động và nhả phanh điện từ. Hệ thống ghi nhận người giữ khóa — chỉ đúng người này hoặc Quản trị viên mới có quyền kết thúc bảo trì.
                   </p>
                 </div>
@@ -3326,7 +3326,7 @@ export const AdminTechnicalPage: React.FC = () => {
                     {maintenancePinInput.length > 0 && `${maintenancePinInput.length} ký tự`}
                   </div>
                 </div>
-                <p className="text-[11px] text-slate-500 mt-1">
+                <p className="text-xs text-slate-500 mt-1">
                   Chỉ chấp nhận mã PIN cá nhân của tài khoản Kỹ thuật viên hoặc Quản trị viên đang hoạt động.
                 </p>
               </div>
@@ -3357,7 +3357,7 @@ export const AdminTechnicalPage: React.FC = () => {
                       }}
                       className="w-4 h-4 rounded border-rose-300 text-rose-600 focus:ring-rose-500"
                     />
-                    <span className="font-bold text-rose-900 text-[11px]">
+                    <span className="font-bold text-rose-900 text-xs">
                       Cưỡng chế kết thúc thay người giữ khóa (Chỉ Quản trị viên)
                     </span>
                   </label>
@@ -3379,7 +3379,7 @@ export const AdminTechnicalPage: React.FC = () => {
               )}
 
               {maintenanceError && (
-                <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-[11px] font-medium">
+                <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium">
                   {maintenanceError}
                 </div>
               )}

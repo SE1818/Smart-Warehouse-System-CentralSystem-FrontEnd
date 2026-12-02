@@ -151,7 +151,7 @@ export const LocalSqliteSyncCard: React.FC<LocalSqliteSyncCardProps> = ({
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-base font-bold text-white tracking-wide">
+                <h3 className="text-sm font-bold text-white tracking-wide">
                   Bộ Nhớ Dữ Liệu Tại Quán
                 </h3>
               </div>
@@ -197,7 +197,7 @@ export const LocalSqliteSyncCard: React.FC<LocalSqliteSyncCardProps> = ({
 
             {/* Quota info if available */}
             {Boolean(stats?.storageQuotaBytes && stats.storageQuotaBytes > 0) && (
-              <div className="flex items-center gap-1 text-slate-400 text-[11px] font-mono px-2 py-1">
+              <div className="flex items-center gap-1 text-slate-400 text-xs font-mono px-2 py-1">
                 <HardDrive className="w-3 h-3 text-slate-500" />
                 <span>
                   Ổ đĩa: {formatBytes(stats?.storageUsageBytes || 0)} / {formatBytes(stats?.storageQuotaBytes || 0)}
@@ -233,26 +233,26 @@ export const LocalSqliteSyncCard: React.FC<LocalSqliteSyncCardProps> = ({
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5 my-3">
           {/* Robots */}
           <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 space-y-0.5">
-            <div className="flex items-center justify-between text-slate-400 text-[11px] font-medium">
+            <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
               <span>Robot AMR</span>
               <Bot className="w-3.5 h-3.5 text-cyan-400" />
             </div>
             <div className="text-lg font-black text-white font-mono tabular-nums">
               {stats ? stats.robotsCount : 0}
             </div>
-            <div className="text-[10px] text-slate-400 truncate">Đồng bộ từ hệ thống</div>
+            <div className="text-xs text-slate-400 truncate">Đồng bộ từ hệ thống</div>
           </div>
 
           {/* Floor Map */}
           <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 space-y-0.5">
-            <div className="flex items-center justify-between text-slate-400 text-[11px] font-medium">
+            <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
               <span>Bản Đồ Mặt Bằng</span>
               <Layers className="w-3.5 h-3.5 text-blue-400" />
             </div>
             <div className="text-lg font-black text-white font-mono tabular-nums">
               {stats?.hasMap ? '1 Hoạt động' : '0'}
             </div>
-            <div className="text-[10px] text-slate-400 truncate">
+            <div className="text-xs text-slate-400 truncate">
               {stats?.mapName || 'Đang áp dụng'}
             </div>
           </div>
@@ -265,7 +265,7 @@ export const LocalSqliteSyncCard: React.FC<LocalSqliteSyncCardProps> = ({
                 : 'bg-amber-950/20 border-amber-500/30'
             }`}
           >
-            <div className="flex items-center justify-between text-[11px] font-medium">
+            <div className="flex items-center justify-between text-xs font-medium">
               <span className={stats?.hasMqttWaypoints ? 'text-slate-400' : 'text-amber-400 font-bold'}>
                 Điểm Dừng
               </span>
@@ -274,45 +274,45 @@ export const LocalSqliteSyncCard: React.FC<LocalSqliteSyncCardProps> = ({
             <div className="text-lg font-black font-mono tabular-nums">
               {stats ? stats.waypointsCount : 0}
             </div>
-            <div className={`text-[10px] truncate ${stats?.hasMqttWaypoints ? 'text-emerald-400' : 'text-amber-400'}`}>
+            <div className={`text-xs truncate ${stats?.hasMqttWaypoints ? 'text-emerald-400' : 'text-amber-400'}`}>
               {stats?.hasMqttWaypoints ? 'Đã đồng bộ' : 'Chưa có điểm dừng'}
             </div>
           </div>
 
           {/* Dining Tables */}
           <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 space-y-0.5">
-            <div className="flex items-center justify-between text-slate-400 text-[11px] font-medium">
+            <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
               <span>Bàn Phục Vụ</span>
               <CheckCircle2 className="w-3.5 h-3.5 text-purple-400" />
             </div>
             <div className="text-lg font-black text-white font-mono tabular-nums">
               {stats ? stats.tablesCount : 0}
             </div>
-            <div className="text-[10px] text-slate-400 truncate">Trên sơ đồ quán</div>
+            <div className="text-xs text-slate-400 truncate">Trên sơ đồ quán</div>
           </div>
 
           {/* Transfer Logs */}
           <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 space-y-0.5">
-            <div className="flex items-center justify-between text-slate-400 text-[11px] font-medium">
+            <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
               <span>Nhật Ký Chuyến</span>
               <FileText className="w-3.5 h-3.5 text-amber-400" />
             </div>
             <div className="text-lg font-black text-white font-mono tabular-nums">
               {stats ? stats.transferLogsCount : 0}
             </div>
-            <div className="text-[10px] text-slate-400 truncate">Nhật ký nhiệm vụ</div>
+            <div className="text-xs text-slate-400 truncate">Nhật ký nhiệm vụ</div>
           </div>
 
           {/* Storage Size */}
           <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 space-y-0.5">
-            <div className="flex items-center justify-between text-slate-400 text-[11px] font-medium">
+            <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
               <span>Dung Lượng Lưu Trữ</span>
               <Database className="w-3.5 h-3.5 text-emerald-400" />
             </div>
             <div className="text-lg font-black text-white font-mono tabular-nums">
               {stats ? formatBytes(stats.dbSizeBytes) : '0 B'}
             </div>
-            <div className="text-[10px] text-emerald-400 truncate flex items-center gap-1 font-mono">
+            <div className="text-xs text-emerald-400 truncate flex items-center gap-1 font-mono">
               <Lock className="w-2.5 h-2.5" />
               <span>{stats?.isEncrypted ? 'Đã mã hóa' : 'Lưu trữ cục bộ'}</span>
             </div>
@@ -363,7 +363,7 @@ export const LocalSqliteSyncCard: React.FC<LocalSqliteSyncCardProps> = ({
           </div>
 
           {/* Invariant Policy Notice */}
-          <div className="text-[11px] text-slate-400 flex items-center gap-1.5 bg-slate-950/40 px-3 py-1.5 rounded-lg border border-slate-800/60">
+          <div className="text-xs text-slate-400 flex items-center gap-1.5 bg-slate-950/40 px-3 py-1.5 rounded-lg border border-slate-800/60">
             <AlertTriangle className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
             <span>
               Quy tắc an toàn: Không tự ý sinh điểm dừng ảo khi chưa nhận tín hiệu từ robot.
@@ -377,14 +377,14 @@ export const LocalSqliteSyncCard: React.FC<LocalSqliteSyncCardProps> = ({
         {/* Left (7 cols): Sync Audit Trail */}
         <div className="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-4 text-slate-100 shadow-lg flex flex-col gap-3 min-h-0 dark-scrollbar">
           <div className="shrink-0 flex items-center justify-between gap-3 pb-2.5 border-b border-slate-800">
-            <h4 className="text-xs font-bold text-slate-200 uppercase tracking-wider flex items-center gap-2">
+            <h4 className="text-sm font-bold text-slate-200 uppercase tracking-wider flex items-center gap-2">
               <FileText className="w-4 h-4 text-cyan-400 shrink-0" />
               <span>Nhật Ký Đồng Bộ Dữ Liệu ({audits.length} phiên gần nhất)</span>
             </h4>
             <button
               type="button"
               onClick={loadData}
-              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
+              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
             >
               <RefreshCw className="w-3 h-3" />
               <span>Cập nhật</span>
@@ -394,7 +394,7 @@ export const LocalSqliteSyncCard: React.FC<LocalSqliteSyncCardProps> = ({
           {audits.length > 0 ? (
             <div className="flex-1 min-h-0 overflow-auto rounded-xl border border-slate-800 bg-slate-950/50 dark-scrollbar">
               <table className="w-full text-left text-xs text-slate-300">
-                <thead className="sticky top-0 bg-slate-900/95 text-[10px] text-slate-400 uppercase font-mono border-b border-slate-800">
+                <thead className="sticky top-0 bg-slate-900/95 text-[11px] text-slate-400 uppercase font-mono border-b border-slate-800">
                   <tr>
                     <th className="px-3 py-2">Thời gian</th>
                     <th className="px-3 py-2">Hành động</th>
@@ -403,7 +403,7 @@ export const LocalSqliteSyncCard: React.FC<LocalSqliteSyncCardProps> = ({
                     <th className="px-3 py-2">Trạng thái</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/60 font-mono text-[11px]">
+                <tbody className="divide-y divide-slate-800/60 font-mono text-xs">
                   {audits.map((a) => (
                     <tr key={a.id} className="hover:bg-slate-900/40 transition-colors">
                       <td className="px-3 py-2 text-slate-400 whitespace-nowrap">
@@ -414,7 +414,7 @@ export const LocalSqliteSyncCard: React.FC<LocalSqliteSyncCardProps> = ({
                       <td className="px-3 py-2 text-slate-400 font-sans">{a.details || '-'}</td>
                       <td className="px-3 py-2 whitespace-nowrap">
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
                             a.status === 'SUCCESS'
                               ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
                               : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
@@ -435,7 +435,7 @@ export const LocalSqliteSyncCard: React.FC<LocalSqliteSyncCardProps> = ({
                 <p className="text-xs font-bold text-slate-300">
                   Chưa có giao dịch đồng bộ nào được ghi nhận trong bộ nhớ tại quán
                 </p>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-xs text-slate-400">
                   Khi có lệnh đồng bộ thủ công hoặc yêu cầu từ hệ thống trung tâm, lịch sử đối soát sẽ hiển thị trực tiếp tại đây.
                 </p>
               </div>
@@ -455,12 +455,12 @@ export const LocalSqliteSyncCard: React.FC<LocalSqliteSyncCardProps> = ({
         {/* Right (5 cols): Local <-> Central Reconciliation & Storage Health */}
         <div className="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl p-4 text-slate-100 shadow-lg flex flex-col gap-3 min-h-0">
           <div className="shrink-0 flex items-center justify-between gap-2 pb-2.5 border-b border-slate-800">
-            <h4 className="text-xs font-bold text-slate-200 uppercase tracking-wider flex items-center gap-2">
+            <h4 className="text-sm font-bold text-slate-200 uppercase tracking-wider flex items-center gap-2">
               <HardDrive className="w-4 h-4 text-emerald-400 shrink-0" />
               <span>Đối Chiếu Dữ Liệu Trạm Quán & Máy Chủ</span>
             </h4>
             {liveSummary?.tenantLabel && (
-              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-950 text-cyan-300 border border-slate-800 truncate max-w-[140px]">
+              <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-slate-950 text-cyan-300 border border-slate-800 truncate max-w-[140px]">
                 {liveSummary.tenantLabel}
               </span>
             )}
@@ -496,7 +496,7 @@ export const LocalSqliteSyncCard: React.FC<LocalSqliteSyncCardProps> = ({
 
             <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 flex items-center justify-between gap-3">
               <span className="text-slate-400 font-medium">Bảo mật &amp; Lưu trữ</span>
-              <span className="font-mono text-[11px] font-bold text-emerald-400">
+              <span className="font-mono text-xs font-bold text-emerald-400">
                 {stats?.isEncrypted ? 'Đã mã hóa' : 'Lưu trữ cục bộ'} •{' '}
                 {stats?.isPersisted ? 'Bền vững' : 'Tiêu chuẩn'}
               </span>
@@ -504,7 +504,7 @@ export const LocalSqliteSyncCard: React.FC<LocalSqliteSyncCardProps> = ({
 
             {Boolean(stats?.storageQuotaBytes && stats.storageQuotaBytes > 0) && (
               <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 space-y-1.5">
-                <div className="flex items-center justify-between text-[11px]">
+                <div className="flex items-center justify-between text-xs">
                   <span className="text-slate-400 font-medium">Hạn mức lưu trữ trình duyệt</span>
                   <span className="font-mono text-slate-300 tabular-nums">
                     {formatBytes(stats?.storageUsageBytes || 0)} / {formatBytes(stats?.storageQuotaBytes || 0)} ({storageQuotaPercent}%)
@@ -520,7 +520,7 @@ export const LocalSqliteSyncCard: React.FC<LocalSqliteSyncCardProps> = ({
             )}
           </div>
 
-          <div className="shrink-0 pt-2.5 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-400">
+          <div className="shrink-0 pt-2.5 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-slate-400">
             <span>Cập nhật: {stats?.lastUpdated ? new Date(stats.lastUpdated).toLocaleTimeString('vi-VN') : '—'}</span>
             <span>Đồng bộ: {lastSyncTime || 'Chưa phát sinh'}</span>
           </div>

@@ -364,7 +364,7 @@ export const EdgeRobotLogsPanel: React.FC<EdgeRobotLogsPanelProps> = ({
                 </div>
                 {tab.count !== null && (
                   <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold tabular-nums ${
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-mono font-bold tabular-nums ${
                       isActive
                         ? 'bg-blue-600 text-white'
                         : 'bg-slate-100 text-slate-600'
@@ -382,7 +382,7 @@ export const EdgeRobotLogsPanel: React.FC<EdgeRobotLogsPanelProps> = ({
                 >
                   {tab.label}
                 </div>
-                <div className="text-[10px] text-slate-500 truncate mt-0.5">
+                <div className="text-xs text-slate-500 truncate mt-0.5">
                   {tab.description}
                 </div>
               </div>
@@ -488,13 +488,13 @@ export const EdgeRobotLogsPanel: React.FC<EdgeRobotLogsPanelProps> = ({
               <p className="text-xs font-bold text-slate-700">
                 Chưa có bản ghi nào trong mục {activeCategoryMeta.label}.
               </p>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-xs text-slate-400">
                 Dữ liệu sẽ tự động hiển thị khi robot thực hiện nhiệm vụ tại trạm quán.
               </p>
             </div>
           ) : (
             <table className="w-full text-left border-collapse">
-              <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+              <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
                 {activeCategory === 'transfer' && (
                   <tr>
                     <th className="px-3.5 py-2.5">Thời Gian</th>
@@ -562,7 +562,7 @@ export const EdgeRobotLogsPanel: React.FC<EdgeRobotLogsPanelProps> = ({
                 {activeCategory === 'transfer' &&
                   paginatedItems.map((item) => (
                     <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-3.5 py-2.5 font-mono text-[11px] text-slate-500 whitespace-nowrap">
+                      <td className="px-3.5 py-2.5 font-mono text-xs text-slate-500 whitespace-nowrap">
                         <span className="inline-flex items-center gap-1">
                           <Clock className="w-3 h-3 text-slate-400" />
                           {formatDateTime(item.createdAt)}
@@ -575,7 +575,7 @@ export const EdgeRobotLogsPanel: React.FC<EdgeRobotLogsPanelProps> = ({
                         {item.destinationTableNo ? `Bàn ${item.destinationTableNo}` : '—'}
                       </td>
                       <td className="px-3.5 py-2.5 whitespace-nowrap">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getBadgeClass(item.statusResult)}`}>
+                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${getBadgeClass(item.statusResult)}`}>
                           {item.statusResult}
                         </span>
                       </td>
@@ -601,7 +601,7 @@ export const EdgeRobotLogsPanel: React.FC<EdgeRobotLogsPanelProps> = ({
                               rawNote: item.errorNotes,
                             })
                           }
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
                         >
                           <Eye className="w-3 h-3" />
                           <span>Xem</span>
@@ -613,19 +613,19 @@ export const EdgeRobotLogsPanel: React.FC<EdgeRobotLogsPanelProps> = ({
                 {activeCategory === 'command' &&
                   paginatedItems.map((item) => (
                     <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-3.5 py-2.5 font-mono text-[11px] text-slate-500 whitespace-nowrap">
+                      <td className="px-3.5 py-2.5 font-mono text-xs text-slate-500 whitespace-nowrap">
                         {formatDateTime(item.createdAt)}
                       </td>
                       <td className="px-3.5 py-2.5 font-bold text-slate-900 whitespace-nowrap">
                         {item.robotName || (item.robotId ? item.robotId.slice(0, 8) : '—')}
                       </td>
                       <td className="px-3.5 py-2.5 whitespace-nowrap">
-                        <span className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 font-mono text-[11px] font-bold text-slate-800">
+                        <span className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 font-mono text-xs font-bold text-slate-800">
                           {item.commandType}
                         </span>
                       </td>
                       <td className="px-3.5 py-2.5 whitespace-nowrap">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getBadgeClass(item.executionResult)}`}>
+                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${getBadgeClass(item.executionResult)}`}>
                           {item.executionResult}
                         </span>
                       </td>
@@ -652,7 +652,7 @@ export const EdgeRobotLogsPanel: React.FC<EdgeRobotLogsPanelProps> = ({
                               rawNote: item.responseDataJson || item.parametersJson,
                             })
                           }
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
                         >
                           <Eye className="w-3 h-3" />
                           <span>Xem</span>
@@ -664,7 +664,7 @@ export const EdgeRobotLogsPanel: React.FC<EdgeRobotLogsPanelProps> = ({
                 {activeCategory === 'tableTransfer' &&
                   paginatedItems.map((item) => (
                     <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-3.5 py-2.5 font-mono text-[11px] text-slate-500 whitespace-nowrap">
+                      <td className="px-3.5 py-2.5 font-mono text-xs text-slate-500 whitespace-nowrap">
                         {formatDateTime(item.createdAt)}
                       </td>
                       <td className="px-3.5 py-2.5 font-bold text-slate-800 whitespace-nowrap">
@@ -674,7 +674,7 @@ export const EdgeRobotLogsPanel: React.FC<EdgeRobotLogsPanelProps> = ({
                         {item.toTableNo || '—'}
                       </td>
                       <td className="px-3.5 py-2.5 whitespace-nowrap">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getBadgeClass(item.reason)}`}>
+                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${getBadgeClass(item.reason)}`}>
                           {item.reason}
                         </span>
                       </td>
@@ -702,7 +702,7 @@ export const EdgeRobotLogsPanel: React.FC<EdgeRobotLogsPanelProps> = ({
                               rawNote: item.notes,
                             })
                           }
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
                         >
                           <Eye className="w-3 h-3" />
                           <span>Xem</span>
@@ -714,17 +714,17 @@ export const EdgeRobotLogsPanel: React.FC<EdgeRobotLogsPanelProps> = ({
                 {activeCategory === 'statusHistory' &&
                   paginatedItems.map((item) => (
                     <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-3.5 py-2.5 font-mono text-[11px] text-slate-500 whitespace-nowrap">
+                      <td className="px-3.5 py-2.5 font-mono text-xs text-slate-500 whitespace-nowrap">
                         {formatDateTime(item.createdAt)}
                       </td>
                       <td className="px-3.5 py-2.5 font-semibold whitespace-nowrap">
                         {item.destinationTableNo ? `Bàn ${item.destinationTableNo}` : '—'}
                       </td>
-                      <td className="px-3.5 py-2.5 whitespace-nowrap text-slate-500 font-mono text-[11px]">
+                      <td className="px-3.5 py-2.5 whitespace-nowrap text-slate-500 font-mono text-xs">
                         {item.previousStatus || '—'}
                       </td>
                       <td className="px-3.5 py-2.5 whitespace-nowrap">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getBadgeClass(item.newStatus)}`}>
+                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${getBadgeClass(item.newStatus)}`}>
                           {item.newStatus}
                         </span>
                       </td>
@@ -752,7 +752,7 @@ export const EdgeRobotLogsPanel: React.FC<EdgeRobotLogsPanelProps> = ({
                               rawNote: item.notes,
                             })
                           }
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
                         >
                           <Eye className="w-3 h-3" />
                           <span>Xem</span>
@@ -764,14 +764,14 @@ export const EdgeRobotLogsPanel: React.FC<EdgeRobotLogsPanelProps> = ({
                 {activeCategory === 'deviceResponse' &&
                   paginatedItems.map((item) => (
                     <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-3.5 py-2.5 font-mono text-[11px] text-slate-500 whitespace-nowrap">
+                      <td className="px-3.5 py-2.5 font-mono text-xs text-slate-500 whitespace-nowrap">
                         {formatDateTime(item.createdAt)}
                       </td>
                       <td className="px-3.5 py-2.5 font-bold text-slate-900 whitespace-nowrap">
                         {item.robotName || item.robotId.slice(0, 8)}
                       </td>
                       <td className="px-3.5 py-2.5 whitespace-nowrap">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getBadgeClass(item.status)}`}>
+                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${getBadgeClass(item.status)}`}>
                           {item.status}
                         </span>
                       </td>
@@ -818,7 +818,7 @@ export const EdgeRobotLogsPanel: React.FC<EdgeRobotLogsPanelProps> = ({
                               rawNote: item.responseDataJson,
                             })
                           }
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
                         >
                           <Eye className="w-3 h-3" />
                           <span>Xem</span>
@@ -830,11 +830,11 @@ export const EdgeRobotLogsPanel: React.FC<EdgeRobotLogsPanelProps> = ({
                 {activeCategory === 'liveStream' &&
                   paginatedItems.map((item) => (
                     <tr key={`${item.timestamp}-${item._idx}`} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-3.5 py-2.5 font-mono text-[11px] text-slate-500 whitespace-nowrap">
+                      <td className="px-3.5 py-2.5 font-mono text-xs text-slate-500 whitespace-nowrap">
                         {item.timestamp}
                       </td>
                       <td className="px-3.5 py-2.5 whitespace-nowrap">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border uppercase ${getBadgeClass(item.type)}`}>
+                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold border uppercase ${getBadgeClass(item.type)}`}>
                           {item.type}
                         </span>
                       </td>
@@ -907,7 +907,7 @@ export const EdgeRobotLogsPanel: React.FC<EdgeRobotLogsPanelProps> = ({
               <div className="grid grid-cols-2 gap-2.5">
                 {detailModal.fields.map((field) => (
                   <div key={field.label} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
                       {field.label}
                     </span>
                     <span className="font-semibold text-slate-800 mt-0.5 block break-words">
@@ -919,10 +919,10 @@ export const EdgeRobotLogsPanel: React.FC<EdgeRobotLogsPanelProps> = ({
 
               {detailModal.rawNote && (
                 <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
                     Thông Tin Bổ Sung
                   </span>
-                  <pre className="text-[11px] font-mono text-slate-700 whitespace-pre-wrap break-words max-h-48 overflow-auto">
+                  <pre className="text-xs font-mono text-slate-700 whitespace-pre-wrap break-words max-h-48 overflow-auto">
                     {detailModal.rawNote}
                   </pre>
                 </div>

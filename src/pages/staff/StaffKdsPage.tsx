@@ -31,6 +31,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Menu,
+  RefreshCw,
 } from "lucide-react";
 import type { Station } from "@/types/robot";
 import {
@@ -209,7 +210,7 @@ interface RobotFleetItem {
 export const StaffKdsPage: React.FC = () => {
   // Store context
   const [storeName, setStoreName] = useState<string>("Nhà Hàng VORA");
-  const [_subdomain, setSubdomain] = useState<string>("");
+  const [subdomain, setSubdomain] = useState<string>("");
   const [_isLoading, setIsLoading] = useState<boolean>(true);
   const [selectedTableId, setSelectedTableId] = useState<string>("");
   const [viewMode, setViewMode] = useState<"grid" | "slam-map">("slam-map");
@@ -653,6 +654,32 @@ export const StaffKdsPage: React.FC = () => {
   const [robots, setRobots] = useState<RobotFleetItem[]>([]);
   // Tables State - Loaded from tableService API with comprehensive restaurant defaults
   const [tables, setTables] = useState<TableNode[]>([]);
+
+  // Quick-Action Status Card State & Section Refs (Trạng Thái Bếp & AMR)
+  const [isRefreshingKds, setIsRefreshingKds] = useState<boolean>(false);
+  const [tableStatusFilter, setTableStatusFilter] = useState<"all" | "waiting">("all");
+  const [highlightedPanel, setHighlightedPanel] = useState<"dispatch" | "orders" | null>(null);
+  const dispatchRobotSectionRef = React.useRef<HTMLDivElement | null>(null);
+  const pendingOrdersSectionRef = React.useRef<HTMLDivElement | null>(null);
+  const highlightTimerRef = React.useRef<number | null>(null);
+
+  const triggerPanelHighlight = React.useCallback((panel: "dispatch" | "orders") => {
+    setHighlightedPanel(panel);
+    if (highlightTimerRef.current) {
+      window.clearTimeout(highlightTimerRef.current);
+    }
+    highlightTimerRef.current = window.setTimeout(() => {
+      setHighlightedPanel(null);
+    }, 1800);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleToggleChime = React.useCallback(() => {
     setIsChimeEnabled((prev) => {
@@ -1356,6 +1383,17 @@ export const StaffKdsPage: React.FC = () => {
   const effectiveRobot = isAutoSelectMode
     ? autoSelectedRobot
     : robots.find((r) => r.code === manualSelectedRobot) || autoSelectedRobot || robots[0] || null;
+  const filteredTables = useMemo(() => {
+    if (tableStatusFilter === "waiting") {
+      return tables.filter(
+        (t) =>
+          t.status === "waiting" ||
+          (Boolean(t.currentOrders) && t.currentOrders!.length > 0),
+      );
+    }
+    return tables;
+  }, [tables, tableStatusFilter]);
+
   const {
     currentPage: tablePage,
     pageSize: tablePageSize,
@@ -1364,7 +1402,7 @@ export const StaffKdsPage: React.FC = () => {
     paginatedItems: paginatedTables,
     setPage: setTablePage,
     setPageSize: setTablePageSize,
-  } = usePagination(tables, 12);
+  } = usePagination(filteredTables, 12);
 
   // Unified Table Selection Handler: Assigns table exclusively to active focused tray target
   const handleTableSelect = (tableId: string) => {
@@ -1709,7 +1747,7 @@ export const StaffKdsPage: React.FC = () => {
       for (const tray of trayAssignments) {
         try {
           await orderService.dispatchToSqlite(
-            _subdomain,
+            subdomain,
             tray.orderReference || "",
             tray.destinationTableNo,
             effectiveRobot.code,
@@ -2186,7 +2224,7 @@ export const StaffKdsPage: React.FC = () => {
       if (res.success) {
         showToast(`Nhập thành công ${res.totalCreated} bàn ăn!`, "success");
         // Refresh tables list
-        const updatedList = await tableService.getTables(_subdomain);
+        const updatedList = await tableService.getTables(subdomain);
         setTables(mapBackendTables(updatedList));
       } else {
         showToast("Có lỗi xảy ra khi nhập file CSV", "info");
@@ -2566,6 +2604,114 @@ export const StaffKdsPage: React.FC = () => {
   const waitingTablesCount = tables.filter((t) => t.status === "waiting").length;
   const assignedStationCount = tables.filter((t) => Boolean(t.stationId || t.stationName)).length;
 
+  const refreshKdsLiveData = React.useCallback(async () => {
+    setIsRefreshingKds(true);
+    try {
+      const [robotsSettled, stationsSettled, tablesSettled, ordersSettled] =
+        await Promise.allSettled([
+          fleetService.getRobotsByTenant(subdomain),
+          robotService.getStations(),
+          tableService.getTables(subdomain),
+          orderService.getPendingOrders(),
+        ]);
+
+      if (robotsSettled.status === "fulfilled") {
+        const mappedRobots: RobotFleetItem[] = robotsSettled.value.map((r) => ({
+          id: r.id,
+          code: r.code || r.name || `AMR-${r.id.slice(0, 4)}`,
+          name: r.name || r.code || "Robot AMR",
+          status:
+            r.status === "Delivering" || r.status === "Returning"
+              ? "Delivering"
+              : r.status === "SwappingBattery"
+                ? "SwappingBattery"
+                : "Idle",
+          battery: typeof r.battery === "number" ? r.battery : 100,
+          currentZone: r.currentLocation || "Quầy Bếp",
+        }));
+        setRobots(mappedRobots);
+      }
+
+      if (stationsSettled.status === "fulfilled" && stationsSettled.value.length > 0) {
+        setStations(stationsSettled.value);
+      }
+
+      if (tablesSettled.status === "fulfilled") {
+        setTables(mapBackendTables(tablesSettled.value));
+      }
+
+      if (ordersSettled.status === "fulfilled") {
+        setPendingOrders(ordersSettled.value);
+      }
+      return ordersSettled.status === "fulfilled" ? ordersSettled.value : null;
+    } finally {
+      setIsRefreshingKds(false);
+    }
+  }, [subdomain]);
+
+  const handleQuickRefreshKds = async () => {
+    await refreshKdsLiveData();
+    showToast("Đã cập nhật trạng thái bếp và robot.", "info");
+  };
+
+  const handleQuickFocusRobots = () => {
+    setIsAutoSelectMode(false);
+    setIsMobileMenuOpen(false);
+    dispatchRobotSectionRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+    triggerPanelHighlight("dispatch");
+    if (readyRobotsCount > 0) {
+      showToast(`Hiện có ${readyRobotsCount} robot sẵn sàng nhận lệnh.`, "info");
+    } else {
+      showToast("Chưa có robot sẵn sàng. Kiểm tra pin (>=20%) và kết nối trạm bếp.", "info");
+    }
+  };
+
+  const handleQuickFilterWaitingTables = () => {
+    const nextFilter =
+      viewMode === "grid" && tableStatusFilter === "waiting" ? "all" : "waiting";
+    setViewMode("grid");
+    setTableStatusFilter(nextFilter);
+    setTablePage(1);
+    setIsMobileMenuOpen(false);
+    if (nextFilter === "waiting") {
+      showToast(
+        waitingTablesCount > 0
+          ? `Đang lọc ${waitingTablesCount} bàn chờ ra món.`
+          : "Hiện chưa có bàn nào đang chờ ra món.",
+        "info",
+      );
+    } else {
+      showToast("Đã hiển thị lại toàn bộ danh sách bàn.", "info");
+    }
+  };
+
+  const handleQuickFocusPendingOrders = async () => {
+    setIsMobileMenuOpen(false);
+    setIsRefreshingKds(true);
+    let latestOrders = pendingOrders;
+    try {
+      latestOrders = await orderService.getPendingOrders();
+      setPendingOrders(latestOrders);
+    } catch {
+      // Keep current list if transient network error
+    } finally {
+      setIsRefreshingKds(false);
+    }
+    pendingOrdersSectionRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+    triggerPanelHighlight("orders");
+    if (latestOrders.length > 0) {
+      handleSelectPendingOrder(latestOrders[0]);
+    } else {
+      showToast("Chưa có đơn mới chờ ra món.", "info");
+    }
+  };
+
   const mapTables: MapTableNode[] = useMemo(() => {
     const activeLeg =
       activeSequence?.status === "in_progress"
@@ -2714,13 +2860,13 @@ export const StaffKdsPage: React.FC = () => {
           </div>
           {!collapsed && (
             <div className="overflow-hidden">
-              <div className="text-sm font-extrabold tracking-tight text-slate-900 flex items-center gap-1.5">
+              <div className="text-xs font-extrabold tracking-tight text-slate-900 flex items-center gap-1.5">
                 <span className="font-display">VORA KDS</span>
-                <span className="text-[9px] uppercase px-1.5 py-0.5 rounded-md font-mono font-extrabold bg-blue-50 text-blue-700 border border-blue-200/90 tracking-wider">
+                <span className="text-[11px] uppercase px-1.5 py-0.5 rounded-md font-mono font-extrabold bg-blue-50 text-blue-700 border border-blue-200/90 tracking-wider">
                   STAFF WEB
                 </span>
               </div>
-              <div className="text-[11px] text-slate-500 truncate mt-0.5 font-medium">
+              <div className="text-xs text-slate-500 truncate mt-0.5 font-medium">
                 Hệ Thống Điều Phối Bếp &amp; AMR
               </div>
             </div>
@@ -2752,7 +2898,7 @@ export const StaffKdsPage: React.FC = () => {
                 >
                   {storeName}
                 </span>
-                <span className="text-[11px] text-slate-500 block truncate font-mono">
+                <span className="text-xs text-slate-500 block truncate font-mono">
                   Bếp Trung Tâm
                 </span>
               </div>
@@ -2766,7 +2912,7 @@ export const StaffKdsPage: React.FC = () => {
         {/* Group 1: Quick Table & Station Operations */}
         <div className="space-y-1">
           {!collapsed && (
-            <div className="px-2.5 pb-1 text-[10px] font-extrabold tracking-widest uppercase text-slate-400 font-mono">
+            <div className="px-2.5 pb-1 text-[11px] font-extrabold tracking-widest uppercase text-slate-400 font-mono">
               THAO TÁC BÀN &amp; TRẠM NHANH
             </div>
           )}
@@ -2840,7 +2986,7 @@ export const StaffKdsPage: React.FC = () => {
         {/* Group 3: Switch Interface */}
         <div className="space-y-1">
           {!collapsed && (
-            <div className="px-2.5 pb-1 text-[10px] font-extrabold tracking-widest uppercase text-slate-400 font-mono">
+            <div className="px-2.5 pb-1 text-[11px] font-extrabold tracking-widest uppercase text-slate-400 font-mono">
               CHUYỂN GIAO DIỆN
             </div>
           )}
@@ -2862,37 +3008,70 @@ export const StaffKdsPage: React.FC = () => {
 
       {/* Telemetry Status Card */}
       {!collapsed && (
-        <div className="p-3 mx-3 mb-2.5 rounded-xl bg-slate-50/90 border border-slate-200/90 text-xs text-slate-700 space-y-2 shrink-0 shadow-2xs">
-          <div className="flex items-center justify-between font-bold text-slate-900">
-            <span className="flex items-center gap-2 text-[11px] font-extrabold tracking-tight">
+        <div className="p-2.5 mx-2.5 mb-2 rounded-xl bg-slate-50/90 border border-slate-200/90 text-xs text-slate-700 space-y-2 shrink-0 shadow-2xs">
+          <div className="flex items-center justify-between gap-1.5 font-bold text-slate-900">
+            <span className="flex items-center gap-1.5 text-xs font-extrabold tracking-tight whitespace-nowrap">
               <span>Trạng Thái Bếp &amp; AMR</span>
             </span>
+            <button
+              type="button"
+              onClick={handleQuickRefreshKds}
+              disabled={isRefreshingKds}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-60 shrink-0 whitespace-nowrap"
+              title="Làm mới trạng thái bếp, bàn và đội robot"
+            >
+              <RefreshCw className={`w-3 h-3 ${isRefreshingKds ? "animate-spin" : ""}`} />
+              <span>Làm mới</span>
+            </button>
           </div>
-          <div className="grid grid-cols-3 gap-1.5">
-            <div className="px-2 py-1.5 rounded-lg bg-white border border-slate-200/80">
-              <div className="text-[9px] font-bold uppercase tracking-wider text-slate-400 font-mono">
-                ROBOT
+          <div className="grid grid-cols-3 gap-1">
+            <button
+              type="button"
+              onClick={handleQuickFocusRobots}
+              className="px-1.5 py-1.5 rounded-lg bg-white border border-emerald-200 hover:border-emerald-400 hover:bg-emerald-50/40 text-left transition-all cursor-pointer group"
+              title="Chuyển nhanh tới danh sách chọn robot"
+            >
+              <div className="flex items-center justify-between text-[10.5px] font-bold uppercase tracking-tight text-slate-600 font-mono whitespace-nowrap">
+                <span>ROBOT</span>
+                <span className="text-emerald-600 group-hover:translate-x-0.5 transition-transform">›</span>
               </div>
-              <div className="text-[11px] font-mono font-bold text-emerald-600 truncate tabular-nums mt-0.5">
+              <div className="text-xs font-mono font-extrabold text-emerald-700 truncate tabular-nums mt-0.5 whitespace-nowrap">
                 {readyRobotsCount} Sẵn
               </div>
-            </div>
-            <div className="px-2 py-1.5 rounded-lg bg-white border border-slate-200/80">
-              <div className="text-[9px] font-bold uppercase tracking-wider text-slate-400 font-mono">
-                CHỜ MÓN
+            </button>
+            <button
+              type="button"
+              onClick={handleQuickFilterWaitingTables}
+              aria-pressed={viewMode === "grid" && tableStatusFilter === "waiting"}
+              className={`px-1.5 py-1.5 rounded-lg bg-white border text-left transition-all cursor-pointer group ${
+                viewMode === "grid" && tableStatusFilter === "waiting"
+                  ? "border-amber-500 ring-2 ring-amber-300/60 bg-amber-50/60"
+                  : "border-amber-200 hover:border-amber-400 hover:bg-amber-50/40"
+              }`}
+              title="Lọc nhanh các bàn đang chờ ra món"
+            >
+              <div className="flex items-center justify-between text-[10.5px] font-bold uppercase tracking-tight text-slate-600 font-mono whitespace-nowrap">
+                <span>CHỜ MÓN</span>
+                <span className="text-amber-600 group-hover:translate-x-0.5 transition-transform">›</span>
               </div>
-              <div className="text-[11px] font-mono font-bold text-amber-600 truncate tabular-nums mt-0.5">
+              <div className="text-xs font-mono font-extrabold text-amber-700 truncate tabular-nums mt-0.5 whitespace-nowrap">
                 {waitingTablesCount} Bàn
               </div>
-            </div>
-            <div className="px-2 py-1.5 rounded-lg bg-white border border-slate-200/80">
-              <div className="text-[9px] font-bold uppercase tracking-wider text-slate-400 font-mono">
-                ĐƠN BẾP
+            </button>
+            <button
+              type="button"
+              onClick={handleQuickFocusPendingOrders}
+              className="px-1.5 py-1.5 rounded-lg bg-white border border-blue-200 hover:border-blue-400 hover:bg-blue-50/40 text-left transition-all cursor-pointer group"
+              title="Làm mới và nạp nhanh đơn bếp chờ ra món"
+            >
+              <div className="flex items-center justify-between text-[10.5px] font-bold uppercase tracking-tight text-slate-600 font-mono whitespace-nowrap">
+                <span>ĐƠN BẾP</span>
+                <span className="text-blue-600 group-hover:translate-x-0.5 transition-transform">›</span>
               </div>
-              <div className="text-[11px] font-mono font-bold text-blue-600 truncate tabular-nums mt-0.5">
+              <div className="text-xs font-mono font-extrabold text-blue-700 truncate tabular-nums mt-0.5 whitespace-nowrap">
                 {pendingOrders.length} Đơn
               </div>
-            </div>
+            </button>
           </div>
         </div>
       )}
@@ -2911,7 +3090,7 @@ export const StaffKdsPage: React.FC = () => {
               <div className="text-xs font-extrabold text-slate-900 truncate" title={cleanKdsUserName}>
                 {cleanKdsUserName}
               </div>
-              <div className="text-[11px] text-slate-500 truncate font-mono" title={cleanKdsUserEmail}>
+              <div className="text-xs text-slate-500 truncate font-mono" title={cleanKdsUserEmail}>
                 {cleanKdsUserEmail}
               </div>
             </div>
@@ -2935,7 +3114,7 @@ export const StaffKdsPage: React.FC = () => {
         <button
           type="button"
           onClick={toggleSidebarCollapse}
-          className="w-full flex items-center justify-center gap-1.5 py-1 text-[11px] text-slate-500 hover:text-slate-800 rounded-lg hover:bg-slate-100 transition-colors font-semibold cursor-pointer"
+          className="w-full flex items-center justify-center gap-1.5 py-1 text-xs text-slate-500 hover:text-slate-800 rounded-lg hover:bg-slate-100 transition-colors font-semibold cursor-pointer"
           title={collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng"}
         >
           {collapsed ? (
@@ -2973,7 +3152,7 @@ export const StaffKdsPage: React.FC = () => {
       {/* Desktop Fixed App Shell Sidebar */}
       <aside
         className={`hidden lg:flex flex-col shrink-0 h-full transition-all duration-200 border-r border-slate-200/80 bg-white z-30 ${
-          isSidebarCollapsed ? "w-20" : "w-[268px]"
+          isSidebarCollapsed ? "w-20" : "w-[236px]"
         }`}
       >
         {renderKdsSidebarContent(isSidebarCollapsed)}
@@ -3036,17 +3215,17 @@ export const StaffKdsPage: React.FC = () => {
         </header>
 
         {/* Main Staff Operational Canvas */}
-        <main className="flex-1 overflow-y-auto bg-transparent p-3 sm:p-5 lg:p-6 pb-28 lg:pb-6">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 max-w-[1920px] mx-auto w-full">
+        <main className="flex-1 overflow-y-auto bg-transparent p-2.5 sm:p-3.5 lg:p-4 pb-24 lg:pb-4">
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[minmax(0,1fr)_410px] gap-3.5 max-w-[1920px] mx-auto w-full">
         {/* TASK-24: Assisted Drop-off Last-Mile Handoff Banner */}
         {assistedDropoffAlert && (
-          <div className="lg:col-span-12 bg-amber-900/90 border-2 border-amber-400 text-amber-50 rounded-2xl p-4 shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-3 animate-in fade-in slide-in-from-top-4 duration-300">
+          <div className="lg:col-span-2 bg-amber-900/90 border-2 border-amber-400 text-amber-50 rounded-2xl p-4 shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-3 animate-in fade-in slide-in-from-top-4 duration-300">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-amber-500/30 border border-amber-300/40 flex items-center justify-center shrink-0">
                 <AlertTriangle className="w-5 h-5 text-amber-200" />
               </div>
               <div>
-                <h4 className="font-bold text-amber-200 text-base">
+                <h4 className="font-bold text-amber-200 text-sm">
                   AMR {assistedDropoffAlert.robotName || "Robot"} đã tới {assistedDropoffAlert.stagingStationName} (Trạm Đệm Tiếp Ứng)
                 </h4>
                 <p className="text-xs sm:text-sm text-amber-100">
@@ -3073,14 +3252,14 @@ export const StaffKdsPage: React.FC = () => {
             </div>
           </div>
         )}
-        {/* LEFT / CENTER COLUMN: TABLE FLOOR MAP (7 COLS) */}
-        <div className="lg:col-span-7 flex flex-col gap-4">
+        {/* LEFT / CENTER COLUMN: TABLE FLOOR MAP */}
+        <div className="min-w-0 flex flex-col gap-3">
           {/* Interactive Table Section */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-2xs flex-1 flex flex-col">
+          <div className="bg-white rounded-2xl border border-slate-200 p-3 sm:p-3.5 shadow-2xs flex-1 flex flex-col">
             {/* Table Area Header */}
-            <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3 pb-3 border-b border-slate-100">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2 pb-2 border-b border-slate-100">
               <div className="flex flex-col gap-1.5 min-w-0">
-                <h2 className="text-xs sm:text-sm font-bold text-slate-900 tracking-wide truncate">
+                <h2 className="text-sm font-bold text-slate-900 tracking-wide truncate">
                   Sơ Đồ Bàn Ăn &amp; Vị Trí Robot
                 </h2>
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -3137,7 +3316,7 @@ export const StaffKdsPage: React.FC = () => {
                   <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
                   <span>Dạng Thẻ Bàn</span>
                   <span
-                    className={`text-[10px] font-mono font-extrabold px-1.5 py-0.5 rounded-md tabular-nums ${
+                    className={`text-xs font-mono font-extrabold px-1.5 py-0.5 rounded-md tabular-nums ${
                       viewMode === "grid"
                         ? "bg-white/20 text-white border border-white/25"
                         : "bg-white text-slate-700 border border-slate-200"
@@ -3150,7 +3329,7 @@ export const StaffKdsPage: React.FC = () => {
             </div>
 
             {/* Tray Target Selector */}
-            <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-blue-50/70 border border-blue-200/80 rounded-xl mb-3 shadow-2xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 p-2 bg-blue-50/70 border border-blue-200/80 rounded-xl mb-2 shadow-2xs">
               <div className="flex items-center gap-1.5 text-xs">
                 <span className="text-slate-600 font-bold shrink-0">Gán bàn cho:</span>
                 <button
@@ -3162,7 +3341,7 @@ export const StaffKdsPage: React.FC = () => {
                       : "bg-white text-blue-700 border-blue-200 hover:bg-blue-50"
                   }`}
                 >
-                  <span className="w-4 h-4 rounded-full bg-blue-500 text-white text-[10px] flex items-center justify-center font-mono font-bold">1</span>
+                  <span className="w-4 h-4 rounded-full bg-blue-500 text-white text-[11px] flex items-center justify-center font-mono font-bold">1</span>
                   <span>Khay 1: <strong className="font-mono">{tray1Tables.length === 0 ? "Chưa chọn" : tray1Tables.length === 1 ? tray1Tables[0] : `${tray1Tables.length} bàn (${tray1Tables.join(", ")})`}</strong></span>
                 </button>
                 {isTray2Active && (
@@ -3175,13 +3354,13 @@ export const StaffKdsPage: React.FC = () => {
                         : "bg-white text-indigo-700 border-indigo-200 hover:bg-indigo-50"
                     }`}
                   >
-                    <span className="w-4 h-4 rounded-full bg-indigo-500 text-white text-[10px] flex items-center justify-center font-mono font-bold">2</span>
+                    <span className="w-4 h-4 rounded-full bg-indigo-500 text-white text-[11px] flex items-center justify-center font-mono font-bold">2</span>
                     <span>Khay 2: <strong className="font-mono">{tray2Tables.length === 0 ? "Chưa chọn" : tray2Tables.length === 1 ? tray2Tables[0] : `${tray2Tables.length} bàn (${tray2Tables.join(", ")})`}</strong></span>
                   </button>
                 )}
               </div>
-              <span className="text-[11px] text-slate-500 italic hidden sm:inline">
-                (Nhấp bàn trên bản đồ/thẻ để thêm/bỏ bàn vào khay đang chọn)
+              <span className="text-xs text-slate-600 hidden sm:inline">
+                Chạm vào bàn trên sơ đồ để chọn giao món
               </span>
             </div>
 
@@ -3197,7 +3376,7 @@ export const StaffKdsPage: React.FC = () => {
                 chimeEnabled={isChimeEnabled}
                 onToggleChime={handleToggleChime}
                 arrivalAlert={mapArrivalAlert}
-                className="flex-1 min-h-[500px] lg:min-h-[560px]"
+                className="flex-1 min-h-[540px] lg:min-h-[620px]"
               />
             ) : tables.length === 0 ? (
               <div className="p-12 text-center bg-slate-50/60 rounded-2xl border border-dashed border-slate-200 space-y-2">
@@ -3211,8 +3390,25 @@ export const StaffKdsPage: React.FC = () => {
               </div>
             ) : (
               <>
+                {tableStatusFilter === "waiting" && (
+                  <div className="mb-3 px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-300 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-amber-900">
+                      Đang lọc: Chỉ bàn chờ món ({filteredTables.length})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTableStatusFilter("all");
+                        setTablePage(1);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-100 border border-amber-300 text-xs font-bold text-amber-900 transition-colors cursor-pointer"
+                    >
+                      Xem tất cả ×
+                    </button>
+                  </div>
+                )}
                 {/* Status Legend */}
-                <div className="flex items-center gap-3 text-[11px] text-slate-600 mb-3">
+                <div className="flex items-center gap-3 text-xs text-slate-600 mb-3">
                   <span className="flex items-center gap-1">
                     <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />{" "}
                     Chờ món
@@ -3230,6 +3426,23 @@ export const StaffKdsPage: React.FC = () => {
                     Bàn trống
                   </span>
                 </div>
+                {tableStatusFilter === "waiting" && filteredTables.length === 0 ? (
+                  <div className="p-8 text-center bg-amber-50/40 rounded-2xl border border-dashed border-amber-200 space-y-2.5">
+                    <p className="text-xs font-bold text-slate-700">
+                      Hiện chưa có bàn nào đang chờ món
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTableStatusFilter("all");
+                        setTablePage(1);
+                      }}
+                      className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-xs font-bold text-slate-700 transition-colors cursor-pointer"
+                    >
+                      Xem tất cả bàn
+                    </button>
+                  </div>
+                ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5 auto-rows-max content-start">
                   {paginatedTables.map((table) => {
                     const isSelected = table.id === selectedTableId;
@@ -3276,12 +3489,12 @@ export const StaffKdsPage: React.FC = () => {
                         <div className="flex items-start justify-between gap-1">
                           <div className="flex flex-col min-w-0">
                             <div className="flex items-center gap-1.5">
-                              <span className="font-extrabold text-slate-900 text-sm font-mono tracking-tight truncate">
+                              <span className="font-extrabold text-slate-900 text-xs font-mono tracking-tight truncate">
                                 {table.name}
                               </span>
                               {table.isRestricted && (
                                 <span
-                                  className="text-[9px] text-amber-800 font-bold bg-amber-100 border border-amber-200 px-1 py-0.5 rounded shrink-0"
+                                  className="text-xs text-amber-800 font-bold bg-amber-100 border border-amber-200 px-1 py-0.5 rounded shrink-0"
                                   title="Hành lang hẹp <0.8m"
                                 >
                                   Lối hẹp
@@ -3290,12 +3503,12 @@ export const StaffKdsPage: React.FC = () => {
                             </div>
                             <div className="mt-0.5">
                               {hasStation ? (
-                                <span className="text-[10px] font-mono font-bold text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded border border-purple-200 inline-flex items-center gap-0.5">
+                                <span className="text-xs font-mono font-bold text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded border border-purple-200 inline-flex items-center gap-0.5">
                                   <MapPin className="w-2.5 h-2.5 text-purple-600 shrink-0" />
                                   <span className="truncate max-w-[85px]">{table.stationName || table.stationId}</span>
                                 </span>
                               ) : (
-                                <span className="text-[9px] font-mono font-bold text-amber-700 bg-amber-50 px-1 py-0.5 rounded border border-amber-200">
+                                <span className="text-xs font-mono font-bold text-amber-700 bg-amber-50 px-1 py-0.5 rounded border border-amber-200">
                                   Chưa gán trạm
                                 </span>
                               )}
@@ -3304,7 +3517,7 @@ export const StaffKdsPage: React.FC = () => {
 
                           <div className="flex items-center gap-1.5 shrink-0">
                             <span
-                              className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                              className={`px-1.5 py-0.5 rounded text-xs font-bold ${
                                 isServing
                                   ? "bg-blue-600 text-white shadow-xs"
                                   : isWaiting
@@ -3327,7 +3540,7 @@ export const StaffKdsPage: React.FC = () => {
 
                         {/* Middle Info: Orders & Robot */}
                         <div className="my-1.5 space-y-1">
-                          <div className="text-[10px] font-mono flex items-center justify-between">
+                          <div className="text-xs font-mono flex items-center justify-between">
                             {isServing ? (
                               <span className="text-blue-700 font-bold bg-blue-100/80 px-1.5 py-0.5 rounded flex items-center gap-1">
                                 <Bot className="w-3 h-3 text-blue-600" />
@@ -3348,14 +3561,14 @@ export const StaffKdsPage: React.FC = () => {
                         </div>
 
                         {/* Footer: Quick Occupancy Action Button & Selection Pill */}
-                        <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between text-[11px]">
+                        <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between text-xs">
                           {/* Quick Occupancy Toggle */}
                           <div className="flex items-center gap-1">
                             {isOccupied ? (
                               <button
                                 type="button"
                                 onClick={(e) => handleToggleTableOccupied(e, table)}
-                                className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 transition-colors shadow-2xs"
+                                className="px-2 py-0.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 transition-colors shadow-2xs"
                                 title="Khách trả bàn / Dọn bàn thành trống"
                               >
                                 Trả Bàn
@@ -3364,7 +3577,7 @@ export const StaffKdsPage: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={(e) => handleToggleTableOccupied(e, table)}
-                                className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border border-emerald-300 transition-colors shadow-2xs"
+                                className="px-2 py-0.5 rounded-lg text-xs font-bold bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border border-emerald-300 transition-colors shadow-2xs"
                                 title="Nhận khách ngồi vào bàn này"
                               >
                                 Nhận Khách
@@ -3373,7 +3586,7 @@ export const StaffKdsPage: React.FC = () => {
                           </div>
 
                           <span
-                            className={`text-[10px] font-bold ${
+                            className={`text-xs font-bold ${
                               isSelected
                                 ? "text-blue-700"
                                 : "text-slate-400 group-hover:text-blue-600 transition-colors"
@@ -3386,6 +3599,7 @@ export const StaffKdsPage: React.FC = () => {
                     );
                   })}
                 </div>
+                )}
                 <div className="mt-4 pt-3 border-t border-slate-100">
                   <Pagination
                     currentPage={tablePage}
@@ -3412,17 +3626,17 @@ export const StaffKdsPage: React.FC = () => {
                     {lastDispatchedMission.time})
                   </span>
                 </div>
-                <span className="font-mono text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded">
+                <span className="font-mono text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded">
                   {lastDispatchedMission.missionId}
                 </span>
               </div>
             )}
           </div>
         </div>
-        {/* RIGHT COLUMN: TRAY SETUP & AUTO-SELECT ROBOT DISPATCH (5 COLS) */}
-        <div className="lg:col-span-5 flex flex-col gap-4">
+        {/* RIGHT COLUMN: TRAY SETUP & AUTO-SELECT ROBOT DISPATCH */}
+        <div className="min-w-0 flex flex-col gap-3">
           {/* Target Table Header Banner */}
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all hover:border-slate-300">
+          <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 transition-all hover:border-slate-300">
             <div className="flex items-center gap-3.5 min-w-0">
               <div
                 className={`w-11 h-11 rounded-xl flex flex-col items-center justify-center font-mono font-black text-xs shadow-2xs shrink-0 border overflow-hidden ${
@@ -3436,7 +3650,7 @@ export const StaffKdsPage: React.FC = () => {
                 currentSelectedTable.id !== "Chưa có" ? (
                   <>
                     <UtensilsCrossed className="w-3.5 h-3.5 text-blue-600 mb-0.5" />
-                    <span className="text-[10px] font-extrabold tracking-tighter leading-none">
+                    <span className="text-xs font-extrabold tracking-tighter leading-none">
                       {formatTableShortCode(currentSelectedTable)}
                     </span>
                   </>
@@ -3446,13 +3660,13 @@ export const StaffKdsPage: React.FC = () => {
               </div>
               <div className="min-w-0">
                 <div className="text-xs font-bold text-slate-900 flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-black tracking-tight truncate">
+                  <span className="text-xs font-black tracking-tight truncate">
                     {currentSelectedTable.name}
                   </span>
                   {currentSelectedTable.id &&
                     currentSelectedTable.id !== "Chưa có" && (
                       <span
-                        className="text-[10px] font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200 shadow-2xs"
+                        className="text-[11px] font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200 shadow-2xs"
                         title={`Mã ID CSDL: ${currentSelectedTable.id}`}
                       >
                         #{formatTableShortCode(currentSelectedTable)}
@@ -3460,15 +3674,15 @@ export const StaffKdsPage: React.FC = () => {
                     )}
                   {currentSelectedTable.zone &&
                     currentSelectedTable.zone !== "Toàn quán" && (
-                      <span className="text-[10px] font-mono font-normal text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200">
+                      <span className="text-[11px] font-mono font-normal text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200">
                         {currentSelectedTable.zone}
                       </span>
                     )}
                 </div>
-                <div className="text-[11px] text-slate-500 flex items-center gap-1.5 mt-0.5">
+                <div className="text-xs text-slate-500 flex items-center gap-1.5 mt-0.5">
                   <span>Trạng thái:</span>
                   <span
-                    className={`inline-flex items-center gap-1 px-2 py-0.2 rounded-full text-[10px] font-bold ${
+                    className={`inline-flex items-center gap-1 px-2 py-0.2 rounded-full text-[11px] font-bold ${
                       currentSelectedTable.status === "waiting"
                         ? "bg-amber-100 text-amber-800 border border-amber-200"
                         : currentSelectedTable.status === "serving"
@@ -3487,13 +3701,13 @@ export const StaffKdsPage: React.FC = () => {
                             : "Đang đón khách"}
                   </span>
                 </div>
-                <div className="mt-1 flex items-center gap-2 text-[11px]">
-                  <span className="text-slate-500 font-semibold">
+                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+                  <span className="text-slate-500 font-semibold whitespace-nowrap">
                     Trạm Robot:
                   </span>
                   {currentSelectedTable.stationName ||
                   currentSelectedTable.stationId ? (
-                    <span className="font-mono font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-200 flex items-center gap-1 shadow-2xs">
+                    <span className="font-mono font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-200 inline-flex items-center gap-1 shadow-2xs whitespace-nowrap">
                       <MapPin className="w-3 h-3 text-purple-600" />
                       <span>
                         {currentSelectedTable.stationName ||
@@ -3501,7 +3715,7 @@ export const StaffKdsPage: React.FC = () => {
                       </span>
                     </span>
                   ) : (
-                    <span className="text-amber-700 font-mono text-[10px] bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
+                    <span className="text-amber-700 font-mono text-[11px] bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 whitespace-nowrap">
                       Chưa gán trạm
                     </span>
                   )}
@@ -3514,7 +3728,7 @@ export const StaffKdsPage: React.FC = () => {
                       );
                       setIsAssignStationModalOpen(true);
                     }}
-                    className="text-[10px] text-blue-600 hover:text-blue-800 font-bold hover:underline cursor-pointer transition-colors"
+                    className="text-xs text-blue-600 hover:text-blue-800 font-bold hover:underline cursor-pointer transition-colors whitespace-nowrap"
                   >
                     [Gán/Đổi Trạm]
                   </button>
@@ -3544,7 +3758,7 @@ export const StaffKdsPage: React.FC = () => {
                           );
                         }
                       }}
-                      className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                      className={`px-2 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer whitespace-nowrap ${
                         isTray1Active && tray1Tables.includes(currentSelectedTable.name)
                           ? "bg-blue-600 text-white border-blue-600 shadow-2xs"
                           : "bg-white text-blue-700 border-blue-200 hover:bg-blue-50"
@@ -3572,7 +3786,7 @@ export const StaffKdsPage: React.FC = () => {
                           );
                         }
                       }}
-                      className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                      className={`px-2 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer whitespace-nowrap ${
                         isTray2Active && tray2Tables.includes(currentSelectedTable.name)
                           ? "bg-indigo-600 text-white border-indigo-600 shadow-2xs"
                           : "bg-white text-indigo-700 border-indigo-200 hover:bg-indigo-50"
@@ -3583,23 +3797,31 @@ export const StaffKdsPage: React.FC = () => {
                     </button>
                   </>
                 )}
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-mono bg-blue-50 text-blue-700 font-bold px-2.5 py-1 rounded-lg border border-blue-200 shadow-2xs">
+              <span className="inline-flex items-center gap-1 text-[11px] font-mono bg-blue-50 text-blue-700 font-bold px-2 py-1 rounded-lg border border-blue-200 shadow-2xs whitespace-nowrap">
                 <Target className="w-3.5 h-3.5 text-blue-600" />
                 <span>Đích Đến</span>
               </span>
             </div>
           </div>
           {/* Pending Orders Selector Bar & Dining Table Transfer */}
+          <div
+            ref={pendingOrdersSectionRef}
+            className={`rounded-2xl transition-all duration-300 ${
+              highlightedPanel === "orders"
+                ? "ring-2 ring-blue-500 ring-offset-2"
+                : ""
+            }`}
+          >
           {pendingOrders.length > 0 ? (
             <div className="p-3.5 bg-gradient-to-r from-amber-50/90 via-amber-50/60 to-orange-50/80 rounded-2xl border border-amber-200 space-y-2.5 shadow-2xs">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs">
                 <span className="flex items-center gap-2 font-black text-amber-950">
                   <span className="w-2 h-2 rounded-full bg-amber-500" />
-                  <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                  <Clock className="w-4 h-4 text-amber-600 shrink-0" />
                   <span>Đơn Món Chờ Ra Bếp ({pendingOrders.length})</span>
                 </span>
-                <span className="text-[10px] font-medium text-amber-800">
-                  Nhấp đơn để tự động nạp khay giao món
+                <span className="text-xs font-medium text-amber-800">
+                  Chọn đơn để nạp nhanh vào khay
                 </span>
               </div>
               <div className="flex gap-2.5 overflow-x-auto pb-1 pt-0.5">
@@ -3625,13 +3847,13 @@ export const StaffKdsPage: React.FC = () => {
                         {ord.orderNumber}
                       </span>
                       <span
-                        className={`text-[10px] ${activeOrderId === ord.id ? "text-amber-200" : "text-slate-400"}`}
+                        className={`text-xs ${activeOrderId === ord.id ? "text-amber-200" : "text-slate-400"}`}
                       >
                         •
                       </span>
                       <span className="font-bold">{ord.tableNo}</span>
                       <span
-                        className={`text-[10px] font-normal ${activeOrderId === ord.id ? "text-amber-100" : "text-slate-500"}`}
+                        className={`text-xs font-normal ${activeOrderId === ord.id ? "text-amber-100" : "text-slate-500"}`}
                       >
                         ({ord.items.length} món)
                       </span>
@@ -3642,14 +3864,15 @@ export const StaffKdsPage: React.FC = () => {
               </div>
             </div>
           ) : (
-            <div className="p-3 bg-slate-50/90 rounded-2xl border border-dashed border-slate-200 flex items-center justify-between text-xs text-slate-500 shadow-2xs">
+            <div className="p-3.5 bg-slate-50/90 rounded-2xl border border-dashed border-slate-200 flex items-center justify-between text-xs text-slate-600 shadow-2xs">
               <span className="flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                <Clock className="w-3.5 h-3.5 text-slate-400" />
-                <span>Chưa có đơn món chờ ra từ POS/QR (Bếp sẵn sàng)</span>
+                <Clock className="w-4 h-4 text-slate-400" />
+                <span>Chưa có đơn mới chờ ra món</span>
               </span>
             </div>
           )}
+          </div>
           {/* ACTIVE MULTI-TABLE 2-TRAY MISSION MONITOR */}
           {activeSequence && (
             <div className="bg-slate-900 text-white rounded-2xl p-4 sm:p-5 shadow-2xl border-2 border-blue-500 space-y-4 animate-in fade-in zoom-in-95 duration-200 relative overflow-hidden">
@@ -3667,11 +3890,11 @@ export const StaffKdsPage: React.FC = () => {
                       <span className="text-cyan-200">
                         Lệnh Điều Phối Đang Thực Hiện
                       </span>
-                      <span className="font-mono text-[10px] font-bold bg-blue-500/30 text-cyan-300 px-2 py-0.5 rounded border border-blue-400/30">
+                      <span className="font-mono text-xs font-bold bg-blue-500/30 text-cyan-300 px-2 py-0.5 rounded border border-blue-400/30">
                         {activeSequence.sequenceId}
                       </span>
                     </div>
-                    <div className="text-[11px] text-slate-300 flex items-center gap-2 mt-0.5">
+                    <div className="text-xs text-slate-300 flex items-center gap-2 mt-0.5">
                       <span>
                         Robot:{" "}
                         <strong className="text-white font-mono">
@@ -3691,7 +3914,7 @@ export const StaffKdsPage: React.FC = () => {
                 </div>
                 <div className="flex items-center gap-2">
                   <span
-                    className={`text-[10px] font-mono font-bold px-3 py-1 rounded-full border shadow-2xs ${
+                    className={`text-[11px] font-mono font-bold px-3 py-1 rounded-full border shadow-2xs ${
                       activeSequence.status === "completed"
                         ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/40"
                         : missionPhase === "arrived"
@@ -3717,14 +3940,14 @@ export const StaffKdsPage: React.FC = () => {
                   {/* Step 1: Central Kitchen */}
                   <div className="p-2.5 rounded-xl bg-emerald-500/20 border border-emerald-500/40 shadow-inner flex flex-col justify-between">
                     <div>
-                      <div className="text-[10px] text-emerald-300/80 font-mono font-bold uppercase">
+                      <div className="text-[11px] text-emerald-300/80 font-mono font-bold uppercase">
                         Khởi hành
                       </div>
                       <div className="text-xs font-black text-emerald-300 mt-0.5">
                         Bếp Trung Tâm
                       </div>
                     </div>
-                    <div className="text-[9px] text-emerald-400 font-mono mt-1 font-bold">
+                    <div className="text-xs text-emerald-400 font-mono mt-1 font-bold">
                       Đã xuất phát
                     </div>
                   </div>
@@ -3747,7 +3970,7 @@ export const StaffKdsPage: React.FC = () => {
                         }`}
                       >
                         <div>
-                          <div className="text-[10px] text-cyan-200/80 font-mono font-bold uppercase">
+                          <div className="text-[11px] text-cyan-200/80 font-mono font-bold uppercase">
                             Khay {leg.cargoLevel} (Tầng {leg.cargoLevel})
                           </div>
                           <div className="text-xs font-black text-white mt-0.5">
@@ -3756,7 +3979,7 @@ export const StaffKdsPage: React.FC = () => {
                         </div>
                         <div>
                           <div
-                            className={`text-[9px] font-mono mt-1 ${
+                            className={`text-xs font-mono mt-1 ${
                               isCompleted
                                 ? "text-emerald-400 font-bold"
                                 : isCurrent
@@ -3790,14 +4013,14 @@ export const StaffKdsPage: React.FC = () => {
                     }`}
                   >
                     <div>
-                      <div className="text-[10px] text-slate-400 font-mono font-bold uppercase">
+                      <div className="text-[11px] text-slate-400 font-mono font-bold uppercase">
                         Trạm Cuối
                       </div>
                       <div className="text-xs font-black text-white mt-0.5">
                         Về Bếp
                       </div>
                     </div>
-                    <div className="text-[9px] font-mono mt-1 text-slate-300">
+                    <div className="text-xs font-mono mt-1 text-slate-300">
                       {activeSequence.status === "completed"
                         ? missionPhase === "returning"
                           ? "Đang về trạm bếp..."
@@ -3844,11 +4067,11 @@ export const StaffKdsPage: React.FC = () => {
                     const logSt = (liveTaskAudit?.transferLog?.statusResult || reqSt).toLowerCase();
 
                     return (
-                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 text-[10px] font-mono">
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 text-xs font-mono">
                         <div className="p-2 rounded-lg bg-emerald-500/15 border border-emerald-400/30">
-                          <div className="text-[9px] text-emerald-300 font-bold uppercase">1. Yêu cầu &amp; Trạng thái</div>
+                          <div className="text-[11px] text-emerald-300 font-bold uppercase">1. Yêu cầu &amp; Trạng thái</div>
                           <div className="text-white font-extrabold truncate mt-0.5">{formatTransferStatusLabel(reqSt)}</div>
-                          <div className="text-[9px] text-slate-300 truncate">
+                          <div className="text-xs text-slate-300 truncate">
                             {liveTaskAudit?.statusHistory?.length ?? 2} mốc lịch sử
                           </div>
                         </div>
@@ -3860,19 +4083,19 @@ export const StaffKdsPage: React.FC = () => {
                               : "bg-blue-500/20 border-cyan-400/40"
                           }`}
                         >
-                          <div className="text-[9px] text-cyan-300 font-bold uppercase">2. Lệnh &amp; Thực thi</div>
+                          <div className="text-[11px] text-cyan-300 font-bold uppercase">2. Lệnh &amp; Thực thi</div>
                           <div className="text-white font-extrabold truncate mt-0.5">
                             {formatCommandTypeLabel(cmdItem?.commandType)}
                           </div>
-                          <div className="text-[9px] text-slate-300 truncate">Lệnh: {formatCommandStatusLabel(cmdSt)}</div>
+                          <div className="text-xs text-slate-300 truncate">Lệnh: {formatCommandStatusLabel(cmdSt)}</div>
                         </div>
 
                         <div className="p-2 rounded-lg bg-emerald-500/15 border border-emerald-400/30">
-                          <div className="text-[9px] text-emerald-300 font-bold uppercase">3. Phản hồi Robot</div>
+                          <div className="text-[11px] text-emerald-300 font-bold uppercase">3. Phản hồi Robot</div>
                           <div className="text-white font-extrabold truncate mt-0.5">
                             {formatTransferStatusLabel(latestResp?.status || (missionPhase === "arrived" ? "arrived" : "in_transit"))}
                           </div>
-                          <div className="text-[9px] text-slate-300 truncate">
+                          <div className="text-xs text-slate-300 truncate">
                             {respCount} lượt{latestResp?.currentX != null ? ` (${latestResp.currentX},${latestResp.currentY})` : ""}
                           </div>
                         </div>
@@ -3884,9 +4107,9 @@ export const StaffKdsPage: React.FC = () => {
                               : "bg-blue-500/20 border-cyan-400/40"
                           }`}
                         >
-                          <div className="text-[9px] text-cyan-300 font-bold uppercase">4. Nhật ký giao món</div>
+                          <div className="text-[11px] text-cyan-300 font-bold uppercase">4. Nhật ký giao món</div>
                           <div className="text-white font-extrabold truncate mt-0.5">{formatTransferStatusLabel(logSt)}</div>
-                          <div className="text-[9px] text-slate-300 truncate">Nhật ký hành trình</div>
+                          <div className="text-xs text-slate-300 truncate">Nhật ký hành trình</div>
                         </div>
 
                         <div
@@ -3896,11 +4119,11 @@ export const StaffKdsPage: React.FC = () => {
                               : "bg-slate-800/80 border-white/10 opacity-75"
                           }`}
                         >
-                          <div className="text-[9px] text-amber-300 font-bold uppercase">5. Trả Món</div>
+                          <div className="text-[11px] text-amber-300 font-bold uppercase">5. Trả Món</div>
                           <div className="text-white font-extrabold truncate mt-0.5">
                             {missionPhase === "arrived" ? "Đang chờ lấy" : "Đang di chuyển"}
                           </div>
-                          <div className="text-[9px] text-slate-300 truncate">
+                          <div className="text-xs text-slate-300 truncate">
                             {missionPhase === "arrived" ? "Sẵn sàng xác nhận" : "Đang đến bàn..."}
                           </div>
                         </div>
@@ -3927,12 +4150,12 @@ export const StaffKdsPage: React.FC = () => {
                     </div>
                     <div className="flex-1 space-y-1">
                       <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-black tracking-wider uppercase">
+                        <span className="text-[11px] font-black tracking-wider uppercase">
                           {activeSequence.legs.length === 1
                             ? `GIAO MÓN TỚI BÀN ${activeSequence.legs[0]?.tableNo}`
                             : `CHẶNG ${activeSequence.currentLegIndex + 1}: GIAO MÓN BÀN ${activeSequence.legs[activeSequence.currentLegIndex]?.tableNo}`}
                         </span>
-                        <span className="text-[9px] font-mono px-2 py-0.5 rounded-md bg-white/10 font-bold">
+                        <span className="text-xs font-mono px-2 py-0.5 rounded-md bg-white/10 font-bold">
                           Chặng {activeSequence.currentLegIndex + 1}/{activeSequence.legs.length}
                         </span>
                       </div>
@@ -3948,7 +4171,7 @@ export const StaffKdsPage: React.FC = () => {
                           KHAY {activeSequence.legs[activeSequence.currentLegIndex]?.cargoLevel ?? 1} ({(activeSequence.legs[activeSequence.currentLegIndex]?.cargoLevel ?? 1) === 1 ? "TẦNG DƯỚI" : "TẦNG TRÊN"})
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-300 leading-normal">
+                      <p className="text-xs text-slate-300 leading-normal">
                         {missionPhase === "moving" ? (
                           <>
                             Robot đang thực thi lệnh điều hướng tới trạm dừng của bàn{" "}
@@ -4057,7 +4280,7 @@ export const StaffKdsPage: React.FC = () => {
                       setMissionPhase("idle");
                       setActiveSequence(null);
                     }}
-                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold border border-emerald-400/30 transition-all cursor-pointer shadow-xs shrink-0"
+                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold border border-emerald-400/30 transition-all cursor-pointer shadow-xs shrink-0"
                   >
                     Tạo Lượt Mới
                   </button>
@@ -4070,7 +4293,7 @@ export const StaffKdsPage: React.FC = () => {
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <Send className="w-4 h-4 text-blue-600" />
-                <h3 className="text-xs sm:text-sm font-bold text-slate-900 tracking-tight font-heading">
+                <h3 className="text-sm font-bold text-slate-900 tracking-tight font-heading">
                   Điều Phối Giao Món Theo Khay
                 </h3>
               </div>
@@ -4086,26 +4309,26 @@ export const StaffKdsPage: React.FC = () => {
                     : "border-slate-200 bg-slate-50/60 opacity-75"
                 }`}
               >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-md bg-blue-600 text-white flex items-center justify-center text-[10px] font-mono font-bold">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="w-5 h-5 rounded-md bg-blue-600 text-white flex items-center justify-center text-[11px] font-mono font-bold shrink-0">
                       1
                     </span>
-                    <span className="text-xs font-black text-slate-900">
+                    <span className="text-xs font-black text-slate-900 whitespace-nowrap">
                       Khay 1 (Tầng Dưới)
                     </span>
                     {isTray1Active && (
-                      <span className="text-[10px] font-mono font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded">
+                      <span className="text-[11px] font-mono font-bold text-blue-700 bg-blue-100 px-1.5 py-0.5 rounded whitespace-nowrap">
                         {isTray2Active && tray1Table !== tray2Table ? "Chặng 1" : "Đang dùng"}
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     {isTray1Active && (
                       <button
                         type="button"
                         onClick={() => setActiveTrayTarget("tray1")}
-                        className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold border transition-all cursor-pointer ${
+                        className={`px-2 py-1 rounded-lg text-[11px] font-mono font-bold border transition-all cursor-pointer whitespace-nowrap ${
                           activeTrayTarget === "tray1"
                             ? "bg-blue-600 text-white border-blue-600 ring-2 ring-blue-300 shadow-2xs"
                             : "bg-white text-blue-700 border-blue-200 hover:bg-blue-50"
@@ -4122,7 +4345,7 @@ export const StaffKdsPage: React.FC = () => {
                         setIsTray1Active(next);
                         if (next) setActiveTrayTarget("tray1");
                       }}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer border ${
+                      className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer border whitespace-nowrap ${
                         isTray1Active
                           ? "bg-blue-600 hover:bg-blue-700 text-white border-blue-600 shadow-2xs"
                           : "bg-white hover:bg-slate-100 text-slate-600 border-slate-300"
@@ -4146,14 +4369,14 @@ export const StaffKdsPage: React.FC = () => {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2.5 pt-2 border-t border-blue-100">
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <label className="text-[11px] font-bold text-slate-700">
+                        <label className="text-xs font-bold text-slate-700">
                           Bàn Đích Đến (Khay 1) {tray1Tables.length > 0 ? `• ${tray1Tables.length} bàn` : ""}
                         </label>
                         {tray1Tables.length > 0 && (
                           <button
                             type="button"
                             onClick={() => setClearTrayConfirm(1)}
-                            className="text-[10px] text-red-500 hover:text-red-700 font-bold cursor-pointer"
+                            className="text-xs text-red-500 hover:text-red-700 font-bold cursor-pointer"
                           >
                             Xóa hết
                           </button>
@@ -4166,7 +4389,7 @@ export const StaffKdsPage: React.FC = () => {
                           {tray1Tables.map((tbl) => (
                             <span
                               key={tbl}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-600 text-white text-[11px] font-mono font-bold shadow-2xs"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-600 text-white text-xs font-mono font-bold shadow-2xs"
                             >
                               <span>{tbl}</span>
                               <button
@@ -4207,7 +4430,7 @@ export const StaffKdsPage: React.FC = () => {
                       </select>
                     </div>
                     <div>
-                      <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                      <label className="text-xs font-bold text-slate-700 block mb-1">
                         Mã Đơn / Món
                       </label>
                       <input
@@ -4219,7 +4442,7 @@ export const StaffKdsPage: React.FC = () => {
                       />
                       {pendingOrders.length > 0 && (
                         <div className="flex items-center gap-1 pt-1 overflow-x-auto">
-                          <span className="text-[9px] text-slate-400 font-medium shrink-0">Gợi ý:</span>
+                          <span className="text-xs text-slate-400 font-medium shrink-0">Gợi ý:</span>
                           {pendingOrders.slice(0, 4).map((order) => {
                             const chip = order.orderNumber || order.id;
                             return (
@@ -4232,7 +4455,7 @@ export const StaffKdsPage: React.FC = () => {
                                     addTableToTray1(order.tableNo);
                                   }
                                 }}
-                                className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold border cursor-pointer shrink-0 ${
+                                className={`px-1.5 py-0.5 rounded text-xs font-mono font-bold border cursor-pointer shrink-0 ${
                                   tray1OrderId === chip
                                     ? "bg-blue-600 text-white border-blue-600"
                                     : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100"
@@ -4247,8 +4470,8 @@ export const StaffKdsPage: React.FC = () => {
                     </div>
                   </div>
                 ) : (
-                  <p className="text-[11px] text-slate-400 italic mt-1.5">
-                    Khay 1 đang để trống. Nhấn [Bật Khay 1] nếu muốn nạp món vào tầng dưới.
+                  <p className="text-xs text-slate-500 mt-1.5">
+                    Chưa dùng khay tầng dưới. Bấm Bật Khay 1 để giao thêm món.
                   </p>
                 )}
               </div>
@@ -4261,26 +4484,26 @@ export const StaffKdsPage: React.FC = () => {
                     : "border-slate-200 bg-slate-50/60 opacity-75"
                 }`}
               >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-md bg-indigo-600 text-white flex items-center justify-center text-[10px] font-mono font-bold">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="w-5 h-5 rounded-md bg-indigo-600 text-white flex items-center justify-center text-[11px] font-mono font-bold shrink-0">
                       2
                     </span>
-                    <span className="text-xs font-black text-slate-900">
+                    <span className="text-xs font-black text-slate-900 whitespace-nowrap">
                       Khay 2 (Tầng Trên)
                     </span>
                     {isTray2Active && (
-                      <span className="text-[10px] font-mono font-bold text-indigo-700 bg-indigo-100 px-2 py-0.5 rounded">
+                      <span className="text-[11px] font-mono font-bold text-indigo-700 bg-indigo-100 px-1.5 py-0.5 rounded whitespace-nowrap">
                         {isTray1Active && tray1Table !== tray2Table ? "Chặng 2" : "Đang dùng"}
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     {isTray2Active && (
                       <button
                         type="button"
                         onClick={() => setActiveTrayTarget("tray2")}
-                        className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold border transition-all cursor-pointer ${
+                        className={`px-2 py-1 rounded-lg text-[11px] font-mono font-bold border transition-all cursor-pointer whitespace-nowrap ${
                           activeTrayTarget === "tray2"
                             ? "bg-indigo-600 text-white border-indigo-600 ring-2 ring-indigo-300 shadow-2xs"
                             : "bg-white text-indigo-700 border-indigo-200 hover:bg-indigo-50"
@@ -4297,7 +4520,7 @@ export const StaffKdsPage: React.FC = () => {
                         setIsTray2Active(next);
                         if (next) setActiveTrayTarget("tray2");
                       }}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer border ${
+                    className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer border whitespace-nowrap ${
                       isTray2Active
                         ? "bg-indigo-600 hover:bg-indigo-700 text-white border-indigo-600 shadow-2xs"
                         : "bg-white hover:bg-slate-100 text-slate-600 border-slate-300"
@@ -4321,14 +4544,14 @@ export const StaffKdsPage: React.FC = () => {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2.5 pt-2 border-t border-indigo-100">
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <label className="text-[11px] font-bold text-slate-700">
+                        <label className="text-xs font-bold text-slate-700">
                           Bàn Đích Đến (Khay 2) {tray2Tables.length > 0 ? `• ${tray2Tables.length} bàn` : ""}
                         </label>
                         {tray2Tables.length > 0 && (
                           <button
                             type="button"
                             onClick={() => setClearTrayConfirm(2)}
-                            className="text-[10px] text-red-500 hover:text-red-700 font-bold cursor-pointer"
+                            className="text-xs text-red-500 hover:text-red-700 font-bold cursor-pointer"
                           >
                             Xóa hết
                           </button>
@@ -4341,7 +4564,7 @@ export const StaffKdsPage: React.FC = () => {
                           {tray2Tables.map((tbl) => (
                             <span
                               key={tbl}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[11px] font-mono font-bold shadow-2xs"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-600 text-white text-xs font-mono font-bold shadow-2xs"
                             >
                               <span>{tbl}</span>
                               <button
@@ -4382,7 +4605,7 @@ export const StaffKdsPage: React.FC = () => {
                       </select>
                     </div>
                     <div>
-                      <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                      <label className="text-xs font-bold text-slate-700 block mb-1">
                         Mã Đơn / Món
                       </label>
                       <input
@@ -4394,7 +4617,7 @@ export const StaffKdsPage: React.FC = () => {
                       />
                       {pendingOrders.length > 0 && (
                         <div className="flex items-center gap-1 pt-1 overflow-x-auto">
-                          <span className="text-[9px] text-slate-400 font-medium shrink-0">Gợi ý:</span>
+                          <span className="text-xs text-slate-400 font-medium shrink-0">Gợi ý:</span>
                           {pendingOrders.slice(0, 4).map((order) => {
                             const chip = order.orderNumber || order.id;
                             return (
@@ -4407,7 +4630,7 @@ export const StaffKdsPage: React.FC = () => {
                                     addTableToTray2(order.tableNo);
                                   }
                                 }}
-                                className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold border cursor-pointer shrink-0 ${
+                                className={`px-1.5 py-0.5 rounded text-xs font-mono font-bold border cursor-pointer shrink-0 ${
                                   tray2OrderId === chip
                                     ? "bg-indigo-600 text-white border-indigo-600"
                                     : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100"
@@ -4422,14 +4645,14 @@ export const StaffKdsPage: React.FC = () => {
                     </div>
                   </div>
                 ) : (
-                  <p className="text-[11px] text-slate-400 italic mt-1.5">
-                    Khay 2 đang để trống. Nhấn [Bật Khay 2] nếu muốn nạp thêm món tầng trên.
+                  <p className="text-xs text-slate-500 mt-1.5">
+                    Chưa dùng khay tầng trên. Bấm Bật Khay 2 để giao thêm món.
                   </p>
                 )}
               </div>
 
               {/* DYNAMIC ROUTE PREVIEW */}
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-700 space-y-2">
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-2">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <span className="flex items-center gap-1.5 font-bold text-slate-900">
                     <Store className="w-3.5 h-3.5 text-blue-600 shrink-0" />
@@ -4444,7 +4667,7 @@ export const StaffKdsPage: React.FC = () => {
                           })()}
                     </span>
                   </span>
-                  <div className="flex items-center gap-1 font-mono text-[10px] text-slate-800 font-bold bg-white px-2 py-1 rounded border border-slate-200 shadow-2xs overflow-x-auto">
+                  <div className="flex items-center gap-1 font-mono text-xs text-slate-800 font-bold bg-white px-2 py-1 rounded border border-slate-200 shadow-2xs overflow-x-auto">
                     <span className="text-emerald-700">Bếp</span>
                     {isTray1Active &&
                       tray1Tables.map((tbl, idx) => {
@@ -4480,21 +4703,28 @@ export const StaffKdsPage: React.FC = () => {
             </div>
           </div>
           {/* SMART AUTO-SELECT ROBOT & DISPATCH BOX */}
-          <div className="bg-white rounded-2xl border-2 border-blue-500/80 p-4 sm:p-5 shadow-lg space-y-4">
+          <div
+            ref={dispatchRobotSectionRef}
+            className={`bg-white rounded-2xl border-2 border-blue-500/80 p-4 sm:p-5 shadow-lg space-y-4 transition-all duration-300 ${
+              highlightedPanel === "dispatch"
+                ? "ring-4 ring-blue-400/40"
+                : ""
+            }`}
+          >
             {/* Mode Toggle Bar */}
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-blue-600" />
-                <span className="text-xs sm:text-sm font-extrabold text-slate-900">
+                <Sparkles className="w-4 h-4 text-blue-600 shrink-0" />
+                <span className="text-xs font-extrabold text-slate-900 whitespace-nowrap">
                   Điều Phối Robot Giao Món
                 </span>
               </div>
               {/* Toggle Auto vs Manual */}
-              <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 text-[11px] font-bold">
+              <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 text-[11px] font-bold shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsAutoSelectMode(true)}
-                  className={`px-2.5 py-1 rounded-lg transition-all flex items-center gap-1 ${
+                  className={`px-2 py-1 rounded-lg transition-all flex items-center gap-1 whitespace-nowrap cursor-pointer ${
                     isAutoSelectMode
                       ? "bg-blue-600 text-white shadow-xs"
                       : "text-slate-600 hover:text-slate-900"
@@ -4506,7 +4736,7 @@ export const StaffKdsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setIsAutoSelectMode(false)}
-                  className={`px-2.5 py-1 rounded-lg transition-all ${
+                  className={`px-2 py-1 rounded-lg transition-all whitespace-nowrap cursor-pointer ${
                     !isAutoSelectMode
                       ? "bg-blue-600 text-white shadow-xs"
                       : "text-slate-600 hover:text-slate-900"
@@ -4521,7 +4751,7 @@ export const StaffKdsPage: React.FC = () => {
               effectiveRobot ? (
                 <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200/90 text-xs space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-blue-700 bg-blue-100/80 px-2 py-0.5 rounded">
+                    <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-blue-700 bg-blue-100/80 px-2 py-0.5 rounded">
                       Robot Đề Xuất Tự Động
                     </span>
                     <span className="flex items-center gap-1 text-emerald-700 font-mono font-bold">
@@ -4531,43 +4761,35 @@ export const StaffKdsPage: React.FC = () => {
                   </div>
                   <div className="flex items-center justify-between">
                     <div>
-                      <span className="font-extrabold text-slate-900 text-sm block">
+                      <span className="font-extrabold text-slate-900 text-xs block">
                         {effectiveRobot.code} ({effectiveRobot.name})
                       </span>
-                      <span className="text-[11px] text-slate-600">
+                      <span className="text-xs text-slate-600">
                         Vị trí hiện tại:{" "}
                         <strong>{effectiveRobot.currentZone}</strong>
                       </span>
                     </div>
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
                   </div>
-                  <div className="text-[10px] text-slate-500 pt-1 border-t border-blue-200/60 flex items-center justify-between">
+                  <div className="text-xs text-slate-500 pt-1 border-t border-blue-200/60 flex items-center justify-between">
                     <span>
                       Trạng thái: <strong>Sẵn sàng</strong> • Gần quầy ra món
                       nhất
                     </span>
                     <span className="text-blue-700 font-bold">Ưu tiên #1</span>
                   </div>
-                  <div className="p-2 bg-blue-100/80 rounded-lg border border-blue-200 text-[11px] text-blue-900 font-medium flex items-center gap-1.5">
+                  <div className="p-2 bg-blue-100/80 rounded-lg border border-blue-200 text-xs text-blue-900 font-medium flex items-center gap-1.5">
                     <span>Đầu bếp đặt đĩa lên khay của robot <strong className="font-extrabold">{effectiveRobot.code}</strong> trước khi bấm phát lệnh.</span>
                   </div>
                 </div>
               ) : (
-                <div className="p-3.5 rounded-xl bg-amber-50/80 border border-amber-200/90 text-xs text-amber-900 space-y-1.5 shadow-2xs">
+                <div className="p-3.5 rounded-xl bg-amber-50/90 border border-amber-200 text-xs text-amber-900 space-y-1.5 shadow-2xs">
                   <div className="flex items-center gap-2 font-bold text-amber-950">
                     <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                    <span>Chưa Có Robot AMR Khả Dụng Để Nhận Lệnh</span>
+                    <span>Hiện chưa có robot sẵn sàng</span>
                   </div>
-                  <p className="text-[11px] text-amber-800 leading-relaxed">
-                    Điều kiện dispatch: Robot ở trạng thái{" "}
-                    <strong className="font-semibold text-slate-800">
-                      Rảnh (Idle)
-                    </strong>
-                    , pin{" "}
-                    <strong className="font-semibold text-slate-800">
-                      &gt; 30%
-                    </strong>{" "}
-                    và kết nối online với trạm điều phối Bếp.
+                  <p className="text-xs text-amber-800 leading-relaxed">
+                    Kiểm tra robot đang ở trạm bếp, còn từ 20% pin trở lên và đã bật kết nối.
                   </p>
                 </div>
               )
@@ -4601,11 +4823,11 @@ export const StaffKdsPage: React.FC = () => {
                       >
                         <div className="flex items-center justify-between">
                           <span className="font-mono font-bold">{r.code}</span>
-                          <span className="text-[10px] font-mono">
+                          <span className="text-xs font-mono">
                             {r.battery}%
                           </span>
                         </div>
-                        <span className="text-[10px] text-slate-500 truncate mt-1">
+                        <span className="text-xs text-slate-500 truncate mt-1">
                           {r.status === "Idle" ? "Sẵn sàng" : "Bận"}
                         </span>
                       </button>
@@ -4626,7 +4848,7 @@ export const StaffKdsPage: React.FC = () => {
                 (isTray2Active && tray2Tables.length === 0)
               }
               onClick={handleSmartDispatch}
-              className={`w-full py-3.5 px-4 rounded-xl text-sm font-extrabold flex items-center justify-center gap-2 transition-all active:scale-[0.98] ${
+              className={`w-full py-2.5 px-3.5 min-h-[40px] rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition-all active:scale-[0.98] ${
                 isDispatching
                   ? "bg-blue-400 text-white cursor-not-allowed"
                   : !effectiveRobot ||
@@ -4645,7 +4867,7 @@ export const StaffKdsPage: React.FC = () => {
               ) : !effectiveRobot ? (
                 <>
                   <AlertTriangle className="w-4 h-4 text-slate-400" />
-                  <span>CHƯA CÓ ROBOT SẴN SÀNG</span>
+                  <span>Chưa có robot sẵn sàng</span>
                 </>
               ) : !isTray1Active && !isTray2Active ? (
                 <>
@@ -4679,9 +4901,8 @@ export const StaffKdsPage: React.FC = () => {
                 </>
               )}
             </button>
-            <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono px-1">
-              <span>Hoạt động: Sẵn sàng ngoại tuyến • Lưu trữ cục bộ</span>
-              <span>Robot: {effectiveRobot?.code || "AMR"}</span>
+            <div className="flex items-center justify-end text-xs text-slate-500 font-mono px-1">
+              <span>Robot đảm nhận: {effectiveRobot?.code || "Chưa chọn"}</span>
             </div>
           </div>
           {/* HÀNG ĐỢI NHIỆM VỤ TIẾP THEO CỦA ROBOT (ROBOT MISSION QUEUE) */}
@@ -4692,16 +4913,16 @@ export const StaffKdsPage: React.FC = () => {
                   <Navigation className="w-4 h-4 text-blue-600" />
                 </span>
                 <div>
-                  <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 font-heading">
+                  <h3 className="text-sm font-extrabold text-slate-900 font-heading">
                     Hàng Đợi Nhiệm Vụ Robot
                   </h3>
-                  <p className="text-[10px] text-slate-500 font-sans">
+                  <p className="text-xs text-slate-500 font-sans">
                     Nhiệm vụ chuẩn bị và đang thực hiện giao món
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-[10px] font-mono font-bold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200">
+                <span className="text-[11px] font-mono font-bold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200">
                   {missionQueueTasks.length} nhiệm vụ
                 </span>
                 {queueTotalPages > 1 && (
@@ -4715,7 +4936,7 @@ export const StaffKdsPage: React.FC = () => {
                     >
                       <ChevronLeft className="w-3.5 h-3.5" />
                     </button>
-                    <span className="text-[10px] font-mono font-bold text-slate-700 px-1">
+                    <span className="text-xs font-mono font-bold text-slate-700 px-1">
                       {queuePage}/{queueTotalPages}
                     </span>
                     <button
@@ -4737,9 +4958,9 @@ export const StaffKdsPage: React.FC = () => {
               {missionQueueTasks.length === 0 ? (
                 <div className="py-6 px-4 text-center text-xs text-slate-400 italic bg-slate-50/60 rounded-2xl border border-dashed border-slate-200 flex flex-col items-center justify-center gap-1.5">
                   <Clock className="w-5 h-5 text-slate-300" />
-                  <span className="font-semibold text-slate-600">Hàng đợi nhiệm vụ đang trống</span>
-                  <span className="text-[11px] text-slate-400 max-w-xs leading-relaxed font-sans">
-                    Nạp món vào Khay 1 / Khay 2 và nhấn [Phát Lệnh Giao Món] để tạo nhiệm vụ tiếp theo cho Robot AMR.
+                  <span className="font-semibold text-slate-600 text-xs">Hàng đợi nhiệm vụ đang trống</span>
+                  <span className="text-xs text-slate-500 max-w-xs leading-relaxed font-sans">
+                    Chọn bàn cho Khay 1 hoặc Khay 2 rồi bấm Phát lệnh giao để bắt đầu.
                   </span>
                 </div>
               ) : (
@@ -4761,7 +4982,7 @@ export const StaffKdsPage: React.FC = () => {
                       <div className="flex flex-wrap items-center justify-between gap-1.5 pb-2 border-b border-slate-100">
                         <div className="flex items-center gap-2">
                           <span
-                            className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold ${
+                            className={`px-2 py-0.5 rounded-md text-xs font-mono font-bold ${
                               task.trayLevel === 1
                                 ? "bg-blue-600 text-white"
                                 : "bg-indigo-600 text-white"
@@ -4775,7 +4996,7 @@ export const StaffKdsPage: React.FC = () => {
                           >
                             #{formatShortTaskCode(task.taskId)}
                           </span>
-                          <span className="text-[11px] font-mono font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
+                          <span className="text-xs font-mono font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
                             {task.robotCode}
                           </span>
                         </div>
@@ -4785,7 +5006,7 @@ export const StaffKdsPage: React.FC = () => {
                             <span className="inline-flex rounded-full h-2 w-2 bg-blue-600" />
                           )}
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold font-mono border ${
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-bold font-mono border ${
                               isCompleted
                                 ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                                 : isCurrent
@@ -4805,33 +5026,33 @@ export const StaffKdsPage: React.FC = () => {
                       {/* Middle: Details (Destination, Station, Order, Time) */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                         <div className="flex items-center gap-1.5 text-slate-700">
-                          <span className="text-slate-400 font-semibold text-[11px]">Đích đến:</span>
-                          <span className="font-black text-slate-900 text-sm">
+                          <span className="text-slate-400 font-semibold text-xs">Đích đến:</span>
+                          <span className="font-black text-slate-900 text-xs">
                             {task.tableNo}
                           </span>
                         </div>
                         <div className="flex items-center gap-1.5 text-slate-700">
-                          <span className="text-slate-400 font-semibold text-[11px]">Trạm robot:</span>
+                          <span className="text-slate-400 font-semibold text-xs">Trạm robot:</span>
                           {task.stationName ? (
                             <span className="font-mono font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-200 flex items-center gap-1">
                               <MapPin className="w-3 h-3 text-purple-600" />
                               <span>{task.stationName}</span>
                             </span>
                           ) : (
-                            <span className="font-mono text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 text-[10px]">
+                            <span className="font-mono text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 text-xs">
                               Chưa gán trạm
                             </span>
                           )}
                         </div>
                         {task.orderId && (
                           <div className="flex items-center gap-1.5 text-slate-600">
-                            <span className="text-slate-400 font-semibold text-[11px]">Đơn món:</span>
-                            <span className="font-mono font-semibold text-slate-800 text-[11px]">
+                            <span className="text-slate-400 font-semibold text-xs">Đơn món:</span>
+                            <span className="font-mono font-semibold text-slate-800 text-xs">
                               {task.orderId}
                             </span>
                           </div>
                         )}
-                        <div className="flex items-center gap-1.5 text-slate-400 text-[11px]">
+                        <div className="flex items-center gap-1.5 text-slate-400 text-xs">
                           <Clock className="w-3 h-3 text-slate-400" />
                           <span>{task.time}</span>
                         </div>
@@ -4846,7 +5067,7 @@ export const StaffKdsPage: React.FC = () => {
                               Robot đã tới {task.stationName || "Trạm Giao"} — Nhân viên bàn giao món cho Bàn {task.tableNo}
                             </span>
                           </div>
-                          <span className="px-1.5 py-0.5 rounded bg-amber-200/80 text-amber-950 font-mono text-[10px] shrink-0">
+                          <span className="px-1.5 py-0.5 rounded bg-amber-200/80 text-amber-950 font-mono text-xs shrink-0">
                             Đã Đến Trạm
                           </span>
                         </div>
@@ -4883,7 +5104,7 @@ export const StaffKdsPage: React.FC = () => {
             {/* Pagination Footer */}
             {queueTotalPages > 1 && (
               <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs text-slate-500">
-                <span className="text-[11px] font-medium text-slate-500">
+                <span className="text-xs font-medium text-slate-500">
                   Trang {queuePage} / {queueTotalPages} ({missionQueueTasks.length} nhiệm vụ)
                 </span>
                 <div className="flex items-center gap-1.5">
@@ -4914,7 +5135,7 @@ export const StaffKdsPage: React.FC = () => {
       {/* STICKY BOTTOM DISPATCH BAR FOR MOBILE TABLETS & POS (Thumb-friendly Action Zone) */}
       <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 p-3 sm:p-4 shadow-[0_-8px_30px_rgba(0,0,0,0.12)] flex items-center justify-between gap-3 safe-area-pb">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-11 h-11 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center font-mono font-extrabold text-blue-700 text-sm shrink-0 shadow-2xs">
+          <div className="w-11 h-11 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center font-mono font-extrabold text-blue-700 text-xs shrink-0 shadow-2xs">
             {isTray1Active && isTray2Active ? "2K" : isTray1Active ? "K1" : isTray2Active ? "K2" : "--"}
           </div>
           <div className="truncate">
@@ -4927,13 +5148,13 @@ export const StaffKdsPage: React.FC = () => {
                     ? `Khay 2: ${tray2Table || "Chưa chọn bàn"}`
                     : "Chưa bật khay"}
             </div>
-            <div className="text-[11px] text-slate-500 font-mono truncate flex items-center gap-1.5 mt-0.5">
+            <div className="text-xs text-slate-500 font-mono truncate flex items-center gap-1.5 mt-0.5">
               <span>AMR:</span>
               <strong className="text-blue-600 font-bold">
                 {effectiveRobot?.code || "Chưa có"}
               </strong>
               {effectiveRobot && (
-                <span className="text-[10px] text-emerald-600 font-bold bg-emerald-50 px-1 rounded border border-emerald-200">
+                <span className="text-xs text-emerald-600 font-bold bg-emerald-50 px-1 rounded border border-emerald-200">
                   {effectiveRobot.battery}% Pin
                 </span>
               )}
@@ -5106,7 +5327,7 @@ export const StaffKdsPage: React.FC = () => {
                   {activeSequence ? `Robot ${activeSequence.robotCode}:` : "Bộ điều phối:"}
                 </span>
                 <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border ${
+                  className={`px-2 py-0.5 rounded-full text-[11px] font-mono font-bold border ${
                     !activeSequence
                       ? "bg-slate-100 text-slate-700 border-slate-300"
                       : isRobotInTransit
@@ -5135,7 +5356,7 @@ export const StaffKdsPage: React.FC = () => {
                   <span>Quy Trình Giao Đang Tới Đâu:</span>
                 </span>
                 <span
-                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold border ${
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold border ${
                     !activeSequence
                       ? "bg-slate-100 text-slate-700 border-slate-300"
                       : currentWorkflowStep === 1
@@ -5171,8 +5392,8 @@ export const StaffKdsPage: React.FC = () => {
                         : "bg-white border-slate-200 text-slate-400 opacity-60"
                   }`}
                 >
-                  <div className="text-[9px] uppercase font-mono font-bold">1. Xuất Bếp</div>
-                  <div className="text-[10px] font-extrabold mt-0.5 truncate">Quầy Bếp</div>
+                  <div className="text-[11px] uppercase font-mono font-bold">1. Xuất Bếp</div>
+                  <div className="text-xs font-extrabold mt-0.5 truncate">Quầy Bếp</div>
                   <div className="text-[8.5px] font-mono mt-0.5 font-bold">
                     {!activeSequence
                       ? "Soạn khay"
@@ -5192,8 +5413,8 @@ export const StaffKdsPage: React.FC = () => {
                         : "bg-white border-slate-200 text-slate-400 opacity-60"
                   }`}
                 >
-                  <div className="text-[9px] uppercase font-mono font-bold">2. Đến Bàn</div>
-                  <div className="text-[10px] font-extrabold mt-0.5 truncate">Đang Giao</div>
+                  <div className="text-[11px] uppercase font-mono font-bold">2. Đến Bàn</div>
+                  <div className="text-xs font-extrabold mt-0.5 truncate">Đang Giao</div>
                   <div className="text-[8.5px] font-mono mt-0.5 font-bold">
                     {activeSequence && currentWorkflowStep === 2
                       ? "Đang chạy tới bàn"
@@ -5213,8 +5434,8 @@ export const StaffKdsPage: React.FC = () => {
                         : "bg-white border-slate-200 text-slate-400 opacity-60"
                   }`}
                 >
-                  <div className="text-[9px] uppercase font-mono font-bold">3. Trả Món</div>
-                  <div className="text-[10px] font-extrabold mt-0.5 truncate">Tại Bàn</div>
+                  <div className="text-[11px] uppercase font-mono font-bold">3. Trả Món</div>
+                  <div className="text-xs font-extrabold mt-0.5 truncate">Tại Bàn</div>
                   <div className="text-[8.5px] font-mono mt-0.5 font-bold">
                     {activeSequence && currentWorkflowStep === 3
                       ? "Khách nhận món"
@@ -5232,8 +5453,8 @@ export const StaffKdsPage: React.FC = () => {
                       : "bg-white border-slate-200 text-slate-400 opacity-60"
                   }`}
                 >
-                  <div className="text-[9px] uppercase font-mono font-bold">4. Về Bếp</div>
-                  <div className="text-[10px] font-extrabold mt-0.5 truncate">Quay Về</div>
+                  <div className="text-[11px] uppercase font-mono font-bold">4. Về Bếp</div>
+                  <div className="text-xs font-extrabold mt-0.5 truncate">Quay Về</div>
                   <div className="text-[8.5px] font-mono mt-0.5 font-bold">
                     {activeSequence && currentWorkflowStep === 4 ? "Đang quay về" : "Tự động"}
                   </div>
@@ -5252,7 +5473,7 @@ export const StaffKdsPage: React.FC = () => {
                         : "bg-indigo-50/90 border-indigo-200/90 text-indigo-950"
                 }`}
               >
-                <div className="font-extrabold flex items-center gap-1.5 mb-1 text-[11.5px]">
+                <div className="font-extrabold flex items-center gap-1.5 mb-1 text-xs">
                   {!activeSequence || currentWorkflowStep === 1 ? (
                     <>
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
@@ -5275,7 +5496,7 @@ export const StaffKdsPage: React.FC = () => {
                     </>
                   )}
                 </div>
-                <p className="text-[11px] text-slate-700 leading-snug">
+                <p className="text-xs text-slate-700 leading-snug">
                   {!activeSequence
                     ? "Robot chưa phát lệnh xuất bến. Thao tác đổi bàn sẽ cập nhật ngay bàn đích mới trên khay soạn của bộ điều phối."
                     : currentWorkflowStep === 1
@@ -5326,7 +5547,7 @@ export const StaffKdsPage: React.FC = () => {
                                 : "border-slate-200 bg-white hover:border-slate-300 cursor-pointer"
                           }`}
                         >
-                          <div className="flex items-center justify-between text-[10px] font-mono font-bold">
+                          <div className="flex items-center justify-between text-xs font-mono font-bold">
                             <span className={isSelected ? "text-blue-700" : "text-slate-500"}>
                               Khay {leg.cargoLevel} (Tầng {leg.cargoLevel})
                             </span>
@@ -5367,7 +5588,7 @@ export const StaffKdsPage: React.FC = () => {
                           : "border-slate-200 bg-white hover:border-slate-300 cursor-pointer"
                       }`}
                     >
-                      <div className="text-[10px] font-mono font-bold text-blue-700">
+                      <div className="text-xs font-mono font-bold text-blue-700">
                         Khay 1 (Tầng Dưới)
                       </div>
                       <div className="text-xs font-black text-slate-900 mt-0.5">
@@ -5395,7 +5616,7 @@ export const StaffKdsPage: React.FC = () => {
                           : "border-slate-200 bg-white hover:border-slate-300 cursor-pointer"
                       }`}
                     >
-                      <div className="text-[10px] font-mono font-bold text-blue-700">
+                      <div className="text-xs font-mono font-bold text-blue-700">
                         Khay 2 (Tầng Trên)
                       </div>
                       <div className="text-xs font-black text-slate-900 mt-0.5">
@@ -5409,10 +5630,10 @@ export const StaffKdsPage: React.FC = () => {
               {/* From-To Visual Indicator */}
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs shadow-2xs">
                 <div>
-                  <div className="text-[10px] font-mono text-slate-500 font-semibold uppercase">
+                  <div className="text-[11px] font-mono text-slate-500 font-semibold uppercase">
                     Khay {rerouteLegIndex + 1} Hiện Tại
                   </div>
-                  <div className="font-extrabold text-slate-900 text-sm mt-0.5">
+                  <div className="font-extrabold text-slate-900 text-xs mt-0.5">
                     {activeSequence
                       ? activeSequence.legs[rerouteLegIndex]?.tableNo
                       : rerouteLegIndex === 0
@@ -5420,15 +5641,15 @@ export const StaffKdsPage: React.FC = () => {
                         : tray2Table || "Chưa chọn"}
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100/90 border border-amber-200 text-amber-900 font-mono text-[10px] font-bold">
+                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100/90 border border-amber-200 text-amber-900 font-mono text-[11px] font-bold">
                   <span>Đổi Sang</span>
                   <ArrowRight className="w-3.5 h-3.5 text-amber-700" />
                 </div>
                 <div className="text-right">
-                  <div className="text-[10px] font-mono text-blue-600 font-semibold uppercase">
+                  <div className="text-[11px] font-mono text-blue-600 font-semibold uppercase">
                     Đích Đến Mới
                   </div>
-                  <div className="font-extrabold text-blue-700 text-sm mt-0.5">
+                  <div className="font-extrabold text-blue-700 text-xs mt-0.5">
                     {rerouteNewTable || "Chưa chọn"}
                   </div>
                 </div>
@@ -5437,7 +5658,7 @@ export const StaffKdsPage: React.FC = () => {
               {/* Target Table Dropdown - Filtered Valid Tables */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Chọn Bàn Đích Mới (Khả Dụng):
+                  Chọn bàn đích mới (đang trống):
                 </label>
                 <select
                   value={rerouteNewTable}
@@ -5464,7 +5685,7 @@ export const StaffKdsPage: React.FC = () => {
                       </option>
                     ))}
                 </select>
-                <span className="text-[10px] text-slate-500 mt-1 block">
+                <span className="text-xs text-slate-500 mt-1 block">
                   * Hệ thống chỉ hiển thị bàn trống/sẵn sàng, loại trừ bàn hiện tại và bàn đang có khách dùng bữa.
                 </span>
               </div>
@@ -5511,7 +5732,7 @@ export const StaffKdsPage: React.FC = () => {
                     : !activeSequence
                       ? "Xác Nhận Đổi Bàn (Khay Bếp)"
                       : currentWorkflowStep === 2
-                        ? "Xác Nhận Reroute Robot AMR"
+                        ? "Xác Nhận Đổi Bàn Giao Món"
                         : "Xác Nhận Đổi Bàn"}
                 </span>
               </button>
@@ -5616,7 +5837,7 @@ export const StaffKdsPage: React.FC = () => {
                     </option>
                   ))}
                 </select>
-                <span className="text-[10px] text-slate-500 mt-1 block">
+                <span className="text-xs text-slate-500 mt-1 block">
                   * Nếu bàn nằm ở vị trí robot không tới được, có thể gán trạm gần nhất tại đây hoặc dùng tính năng &quot;Gán Trạm Dừng Robot&quot;.
                 </span>
               </div>
@@ -5694,7 +5915,7 @@ export const StaffKdsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleDownloadSampleCsv}
-                className="flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:text-blue-800 hover:underline"
+                className="flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-800 hover:underline"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Tải file mẫu CSV</span>
@@ -5710,7 +5931,7 @@ export const StaffKdsPage: React.FC = () => {
                       ? importCsvFile.name
                       : "Chọn hoặc kéo thả file CSV vào đây"}
                   </span>
-                  <span className="text-[10px] text-slate-400">
+                  <span className="text-xs text-slate-400">
                     Định dạng file: .csv (phân cách phẩy hoặc chấm phẩy)
                   </span>
                   <input
@@ -5736,7 +5957,7 @@ export const StaffKdsPage: React.FC = () => {
                   value={importCsvContent}
                   onChange={(e) => setImportCsvContent(e.target.value)}
                   placeholder={"TableNo,TableName,Capacity,StationName\nT01,Bàn 01,4,ST_TABLE_01"}
-                  className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 font-mono text-[11px] text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl p-2.5 font-mono text-xs text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                 />
               </div>
             )}
@@ -5757,7 +5978,7 @@ export const StaffKdsPage: React.FC = () => {
                   </span>
                 </div>
                 {importResult.messages && importResult.messages.length > 0 && (
-                  <div className="max-h-24 overflow-y-auto text-[10px] font-mono space-y-0.5 pt-1 border-t border-emerald-200/60">
+                  <div className="max-h-24 overflow-y-auto text-xs font-mono space-y-0.5 pt-1 border-t border-emerald-200/60">
                     {importResult.messages.slice(0, 6).map((msg, idx) => (
                       <div key={idx}>• {msg}</div>
                     ))}
@@ -5871,7 +6092,7 @@ export const StaffKdsPage: React.FC = () => {
                   })}
                 </select>
               </div>
-              <div className="p-3 bg-purple-50/70 rounded-xl border border-purple-200 text-[11px] text-purple-900 space-y-1">
+              <div className="p-3 bg-purple-50/70 rounded-xl border border-purple-200 text-xs text-purple-900 space-y-1">
                 <span className="font-bold flex items-center gap-1">
                   <Target className="w-3.5 h-3.5 text-purple-600" />
                   <span>Cơ chế điều phối tự động:</span>
@@ -5925,7 +6146,7 @@ export const StaffKdsPage: React.FC = () => {
               <div className="font-semibold text-slate-800">
                 Chọn phương án giải quyết:
               </div>
-              <div className="text-[11px] leading-relaxed space-y-1">
+              <div className="text-xs leading-relaxed space-y-1">
                 <p>
                   • <strong>Bàn giao thủ công:</strong> Nhân viên phục vụ tại
                   bàn {rerouteConflictModal.oldTableNo} nhận món từ khay và mang
@@ -5934,7 +6155,7 @@ export const StaffKdsPage: React.FC = () => {
                 <p>
                   •{" "}
                   <strong>
-                    Robot tự hành đi chặng 2 (Second-Leg Dispatch):
+                    Cho robot đi tiếp sang bàn mới:
                   </strong>{" "}
                   Robot tự động lập quỹ đạo mới và di chuyển tiếp từ{" "}
                   {rerouteConflictModal.oldTableNo} sang{" "}
@@ -5980,12 +6201,12 @@ export const StaffKdsPage: React.FC = () => {
                   <Navigation className="w-5 h-5 text-blue-600" />
                 </div>
                 <div>
-                  <h3 className="text-base font-extrabold text-slate-900 font-heading flex items-center gap-2">
+                  <h3 className="text-sm font-extrabold text-slate-900 font-heading flex items-center gap-2">
                     <span title={selectedTaskDetail.taskId}>
                       Tiến Trình Nhiệm Vụ #{formatShortTaskCode(selectedTaskDetail.taskId)}
                     </span>
                     <span
-                      className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${
+                      className={`px-2 py-0.5 rounded text-xs font-mono font-bold ${
                         selectedTaskDetail.trayLevel === 1
                           ? "bg-blue-600 text-white"
                           : "bg-indigo-600 text-white"
@@ -6011,21 +6232,21 @@ export const StaffKdsPage: React.FC = () => {
             {/* Quick Information Cards */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
               <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                <span className="text-[10px] text-slate-400 block font-semibold">Robot AMR:</span>
-                <span className="font-extrabold text-slate-900 text-sm">{selectedTaskDetail.robotCode}</span>
+                <span className="text-xs text-slate-400 block font-semibold">Robot AMR:</span>
+                <span className="font-extrabold text-slate-900 text-xs">{selectedTaskDetail.robotCode}</span>
               </div>
               <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                <span className="text-[10px] text-slate-400 block font-semibold">Bàn Đích Đến:</span>
-                <span className="font-extrabold text-blue-700 text-sm">{selectedTaskDetail.tableNo}</span>
+                <span className="text-xs text-slate-400 block font-semibold">Bàn Đích Đến:</span>
+                <span className="font-extrabold text-blue-700 text-xs">{selectedTaskDetail.tableNo}</span>
               </div>
               <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                <span className="text-[10px] text-slate-400 block font-semibold">Trạm Robot:</span>
+                <span className="text-xs text-slate-400 block font-semibold">Trạm Robot:</span>
                 <span className="font-mono font-bold text-purple-700 text-xs">
                   {selectedTaskDetail.stationName || "Chưa gán trạm"}
                 </span>
               </div>
               <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                <span className="text-[10px] text-slate-400 block font-semibold">Thời Gian Xuất:</span>
+                <span className="text-xs text-slate-400 block font-semibold">Thời Gian Xuất:</span>
                 <span className="font-mono text-slate-700 text-xs">{selectedTaskDetail.time || "Vừa xong"}</span>
               </div>
             </div>
@@ -6037,7 +6258,7 @@ export const StaffKdsPage: React.FC = () => {
                   <Navigation className="w-3.5 h-3.5 text-blue-600 shrink-0" />
                   <span>Quy Trình Phục Vụ Tự Động</span>
                 </span>
-                <span className="text-[10px] font-mono font-bold bg-white text-blue-700 px-2.5 py-0.5 rounded-full border border-blue-200 flex items-center gap-1.5 shadow-2xs">
+                <span className="text-[11px] font-mono font-bold bg-white text-blue-700 px-2.5 py-0.5 rounded-full border border-blue-200 flex items-center gap-1.5 shadow-2xs">
                   {selectedTaskDetail.isLive && (
                     <span className="inline-flex rounded-full h-2 w-2 bg-blue-600" />
                   )}
@@ -6054,7 +6275,7 @@ export const StaffKdsPage: React.FC = () => {
               </div>
 
               {/* 4 Steps Visual Cards Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-[10px] font-mono">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs font-mono">
                 {/* STEP 1: XUẤT BẾP */}
                 {(() => {
                   const isActive = selectedTaskDetail.workflowStep === 1;
@@ -6079,7 +6300,7 @@ export const StaffKdsPage: React.FC = () => {
                             <Clock className="w-2.5 h-2.5 text-slate-400 shrink-0" />
                           )}
                           <span
-                            className={`text-[9px] font-black uppercase tracking-wider ${
+                            className={`text-[11px] font-black uppercase tracking-wider ${
                               isActive ? "text-blue-700" : isDone ? "text-emerald-700 font-bold" : "text-slate-400"
                             }`}
                           >
@@ -6088,7 +6309,7 @@ export const StaffKdsPage: React.FC = () => {
                         </div>
                         <div className="font-black text-xs text-slate-900">1. Xuất Bếp</div>
                       </div>
-                      <div className="mt-1.5 pt-1 border-t border-slate-200/50 text-[9.5px] font-sans text-slate-500">
+                      <div className="mt-1.5 pt-1 border-t border-slate-200/50 text-xs font-sans text-slate-500">
                         {isDone ? "Đã nạp món" : "Nạp khay tại quầy"}
                       </div>
                     </div>
@@ -6119,7 +6340,7 @@ export const StaffKdsPage: React.FC = () => {
                             <Clock className="w-2.5 h-2.5 text-slate-400 shrink-0" />
                           )}
                           <span
-                            className={`text-[9px] font-black uppercase tracking-wider ${
+                            className={`text-[11px] font-black uppercase tracking-wider ${
                               isActive ? "text-blue-700" : isDone ? "text-emerald-700 font-bold" : "text-slate-400"
                             }`}
                           >
@@ -6128,7 +6349,7 @@ export const StaffKdsPage: React.FC = () => {
                         </div>
                         <div className="font-black text-xs text-slate-900">2. Đến Bàn</div>
                       </div>
-                      <div className="mt-1.5 pt-1 border-t border-slate-200/50 text-[9.5px] font-sans text-slate-500 truncate">
+                      <div className="mt-1.5 pt-1 border-t border-slate-200/50 text-xs font-sans text-slate-500 truncate">
                         {isActive
                           ? `Đang tới ${selectedTaskDetail.tableNo}...`
                           : isDone
@@ -6163,7 +6384,7 @@ export const StaffKdsPage: React.FC = () => {
                             <Clock className="w-2.5 h-2.5 text-slate-400 shrink-0" />
                           )}
                           <span
-                            className={`text-[9px] font-black uppercase tracking-wider ${
+                            className={`text-[11px] font-black uppercase tracking-wider ${
                               isActive ? "text-amber-800" : isDone ? "text-emerald-700 font-bold" : "text-slate-400"
                             }`}
                           >
@@ -6172,7 +6393,7 @@ export const StaffKdsPage: React.FC = () => {
                         </div>
                         <div className="font-black text-xs text-slate-900">3. Trả Món</div>
                       </div>
-                      <div className="mt-1.5 pt-1 border-t border-slate-200/50 text-[9.5px] font-sans text-slate-500 truncate">
+                      <div className="mt-1.5 pt-1 border-t border-slate-200/50 text-xs font-sans text-slate-500 truncate">
                         {isActive ? "Chờ khách nhận món" : isDone ? "Khách đã lấy món" : "Nhận món tại bàn"}
                       </div>
                     </div>
@@ -6203,7 +6424,7 @@ export const StaffKdsPage: React.FC = () => {
                             <Clock className="w-2.5 h-2.5 text-slate-400 shrink-0" />
                           )}
                           <span
-                            className={`text-[9px] font-black uppercase tracking-wider ${
+                            className={`text-[11px] font-black uppercase tracking-wider ${
                               isActive ? "text-teal-800" : isDone ? "text-emerald-700 font-bold" : "text-slate-400"
                             }`}
                           >
@@ -6212,7 +6433,7 @@ export const StaffKdsPage: React.FC = () => {
                         </div>
                         <div className="font-black text-xs text-slate-900">4. Về Bếp</div>
                       </div>
-                      <div className="mt-1.5 pt-1 border-t border-slate-200/50 text-[9.5px] font-sans text-slate-500 truncate">
+                      <div className="mt-1.5 pt-1 border-t border-slate-200/50 text-xs font-sans text-slate-500 truncate">
                         {isDone ? "Đã về bến an toàn" : "Quay về quầy bếp"}
                       </div>
                     </div>
@@ -6223,13 +6444,13 @@ export const StaffKdsPage: React.FC = () => {
 
             {/* LIVE TRANSFER AUDIT RECORDS */}
             {modalTaskAudit && (
-              <div className="p-3.5 rounded-2xl bg-slate-900 text-slate-100 border border-slate-700 space-y-2.5 text-[11px] font-mono">
+              <div className="p-3.5 rounded-2xl bg-slate-900 text-slate-100 border border-slate-700 space-y-2.5 text-xs font-mono">
                 <div className="flex items-center justify-between pb-2 border-b border-slate-700">
                   <span className="font-bold text-cyan-300 tracking-wide flex items-center gap-1.5">
                     <Cpu className="w-3.5 h-3.5 text-cyan-400" />
                     <span>Tiến Trình &amp; Nhật Ký Chuyến Giao</span>
                   </span>
-                  <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded border border-emerald-400/30 font-bold">
+                  <span className="text-xs bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded border border-emerald-400/30 font-bold">
                     Yêu cầu giao: {formatTransferStatusLabel(modalTaskAudit.request.status)}
                   </span>
                 </div>
@@ -6237,10 +6458,10 @@ export const StaffKdsPage: React.FC = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {/* 1. Transfer Status History */}
                   <div className="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700 space-y-1">
-                    <div className="text-[10px] font-bold text-emerald-300">
+                    <div className="text-xs font-bold text-emerald-300">
                       1. Lịch sử trạng thái ({modalTaskAudit.statusHistory.length} mốc)
                     </div>
-                    <div className="space-y-0.5 max-h-24 overflow-y-auto text-[10px] text-slate-300">
+                    <div className="space-y-0.5 max-h-24 overflow-y-auto text-xs text-slate-300">
                       {modalTaskAudit.statusHistory.map((st) => (
                         <div key={st.id} className="truncate">
                           • {formatTransferStatusLabel(st.previousStatus)} -&gt; <strong className="text-white">{formatTransferStatusLabel(st.newStatus)}</strong>
@@ -6251,10 +6472,10 @@ export const StaffKdsPage: React.FC = () => {
 
                   {/* 2. Transfer Command + Command Status + Log Command */}
                   <div className="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700 space-y-1">
-                    <div className="text-[10px] font-bold text-cyan-300">
+                    <div className="text-xs font-bold text-cyan-300">
                       2. Lệnh điều phối AMR ({modalTaskAudit.commands.length} lệnh)
                     </div>
-                    <div className="space-y-0.5 text-[10px] text-slate-300">
+                    <div className="space-y-0.5 text-xs text-slate-300">
                       {modalTaskAudit.commands.length > 0 ? (
                         modalTaskAudit.commands.slice(0, 2).map((cmd) => (
                           <div key={cmd.id} className="truncate">
@@ -6279,10 +6500,10 @@ export const StaffKdsPage: React.FC = () => {
 
                   {/* 3. Transfer Responses */}
                   <div className="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700 space-y-1">
-                    <div className="text-[10px] font-bold text-amber-300">
+                    <div className="text-xs font-bold text-amber-300">
                       3. Phản hồi từ Robot ({modalTaskAudit.responses.length} lượt)
                     </div>
-                    <div className="space-y-0.5 max-h-20 overflow-y-auto text-[10px] text-slate-300">
+                    <div className="space-y-0.5 max-h-20 overflow-y-auto text-xs text-slate-300">
                       {modalTaskAudit.responses.slice(0, 3).map((r) => (
                         <div key={r.id} className="truncate">
                           • <strong className="text-white">{formatTransferStatusLabel(r.status)}</strong>{" "}
@@ -6295,11 +6516,11 @@ export const StaffKdsPage: React.FC = () => {
 
                   {/* 4. Log Transfer */}
                   <div className="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700 space-y-1">
-                    <div className="text-[10px] font-bold text-indigo-300">
+                    <div className="text-xs font-bold text-indigo-300">
                       4. Nhật ký hành trình
                     </div>
                     {modalTaskAudit.transferLog ? (
-                      <div className="space-y-0.5 text-[10px] text-slate-300">
+                      <div className="space-y-0.5 text-xs text-slate-300">
                         <div>
                           • Kết quả: <strong className="text-white">{formatTransferStatusLabel(modalTaskAudit.transferLog.statusResult)}</strong>
                         </div>
@@ -6313,7 +6534,7 @@ export const StaffKdsPage: React.FC = () => {
                         )}
                       </div>
                     ) : (
-                      <div className="text-slate-400 text-[10px]">Chưa có nhật ký hành trình</div>
+                      <div className="text-slate-400 text-xs">Chưa có nhật ký hành trình</div>
                     )}
                   </div>
                 </div>

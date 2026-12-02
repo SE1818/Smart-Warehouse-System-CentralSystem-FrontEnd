@@ -113,8 +113,8 @@ export function RobotMonitorPage({ embedded = false }: RobotMonitorPageProps = {
               <Wifi className={embedded ? 'w-5 h-5' : 'w-6 h-6'} />
             </div>
             <div>
-              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Thiết Bị Sẵn Sàng</span>
-              <span className="text-sm font-extrabold text-slate-900">
+              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Thiết Bị Sẵn Sàng</span>
+              <span className="text-xs font-extrabold text-slate-900">
                 {activeCount} / {robots.length} Robot
               </span>
             </div>
@@ -126,8 +126,8 @@ export function RobotMonitorPage({ embedded = false }: RobotMonitorPageProps = {
               <Activity className={embedded ? 'w-5 h-5' : 'w-6 h-6'} />
             </div>
             <div>
-              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Nhật Ký Phiên Hiện Tại</span>
-              <span className="text-sm font-extrabold text-slate-900">
+              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Nhật Ký Phiên Hiện Tại</span>
+              <span className="text-xs font-extrabold text-slate-900">
                 {logs.length} Sự kiện
               </span>
             </div>
@@ -138,7 +138,7 @@ export function RobotMonitorPage({ embedded = false }: RobotMonitorPageProps = {
         <div className={embedded ? 'flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3' : 'space-y-8'}>
           {/* Robot List */}
           <div className={embedded ? 'lg:col-span-6 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden p-4 flex flex-col gap-3 min-h-0' : 'bg-white rounded-2xl sm:rounded-3xl border border-slate-200 shadow-sm overflow-hidden p-5 sm:p-6 space-y-4'}>
-            <h2 className={`${embedded ? 'shrink-0 text-sm sm:text-base' : 'text-base sm:text-lg'} font-extrabold text-slate-900 flex items-center gap-2`}>
+            <h2 className={`${embedded ? 'shrink-0 text-sm sm:text-base' : 'text-sm sm:text-base'} font-extrabold text-slate-900 flex items-center gap-2`}>
               <Bot className="w-5 h-5 text-brand-600" />
               <span>Danh Sách Thiết Bị AMR</span>
             </h2>
@@ -149,20 +149,20 @@ export function RobotMonitorPage({ embedded = false }: RobotMonitorPageProps = {
                   <div className="flex justify-between items-start">
                     <div>
                       <h3 className="text-sm font-black text-slate-800">{r.name}</h3>
-                      <code className="text-[10px] text-slate-400 font-mono">Mã: {r.id.substring(0, 8)}</code>
+                      <code className="text-xs text-slate-400 font-mono">Mã: {r.id.substring(0, 8)}</code>
                     </div>
-                    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${getStatusColor(r.status)}`}>
+                    <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${getStatusColor(r.status)}`}>
                       {r.status.toUpperCase()}
                     </span>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2 text-xs font-bold text-slate-600 bg-slate-50/50 p-2.5 rounded-xl border border-slate-200/40">
                     <div className="space-y-0.5">
-                      <span className="text-slate-400 block text-[9px] uppercase tracking-wider">Vị trí</span>
+                      <span className="text-slate-400 block text-[11px] uppercase tracking-wider">Vị trí</span>
                       <span>X: {r.currentX ?? 0}, Y: {r.currentY ?? 0}</span>
                     </div>
                     <div className="space-y-0.5">
-                      <span className="text-slate-400 block text-[9px] uppercase tracking-wider">Phần trăm Pin</span>
+                      <span className="text-slate-400 block text-[11px] uppercase tracking-wider">Phần trăm Pin</span>
                       <span className="flex items-center gap-1">
                         <Battery className="w-3.5 h-3.5 text-slate-400" />
                         {r.batteryLevel !== undefined ? `${r.batteryLevel.toFixed(0)}%` : '—'}
@@ -170,7 +170,7 @@ export function RobotMonitorPage({ embedded = false }: RobotMonitorPageProps = {
                     </div>
                   </div>
 
-                  <div className="flex justify-between items-center text-[10px] text-slate-400 font-semibold pt-1 border-t border-slate-100">
+                  <div className="flex justify-between items-center text-xs text-slate-400 font-semibold pt-1 border-t border-slate-100">
                     <span>Địa chỉ mạng: {r.ipAddress || 'Chưa ghi nhận'}</span>
                   </div>
                 </div>

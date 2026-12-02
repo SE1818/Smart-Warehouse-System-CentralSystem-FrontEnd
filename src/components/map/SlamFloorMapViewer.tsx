@@ -384,8 +384,8 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
   const autoScale = useMemo(() => {
     const mapW = effectiveMetadata.width || 800;
     const mapH = effectiveMetadata.height || 600;
-    const availableW = containerSize.width > 32 ? containerSize.width - 24 : 860;
-    const availableH = containerSize.height > 32 ? containerSize.height - 24 : 460;
+    const availableW = containerSize.width > 16 ? containerSize.width - 8 : 920;
+    const availableH = containerSize.height > 16 ? containerSize.height - 8 : 580;
     const sX = availableW / mapW;
     const sY = availableH / mapH;
     return Math.min(sX, sY);
@@ -1168,35 +1168,30 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
     >
       {/* Top Header / Map Toolbar */}
       {mode === 'simplified' ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-white border-b border-slate-200 text-slate-800 z-10">
-          <div className="flex items-center gap-2.5">
-            <div className="p-1.5 bg-blue-50 text-blue-600 rounded-lg border border-blue-200">
-              <Compass className="w-4 h-4 animate-spin-slow" />
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-white border-b border-slate-200 text-slate-800 z-10">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="p-1.5 bg-blue-50 text-blue-600 rounded-lg border border-blue-200 shrink-0">
+              <Compass className="w-3.5 h-3.5 animate-spin-slow" />
             </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs font-bold text-slate-900 tracking-wider">
-                  Sơ Đồ Bàn Ăn & Vị Trí Robot
-                </span>
-                {robots && robots.length > 0 && (() => {
-                  const activeRobot = (selectedRobotId ? robots.find(r => r.id === selectedRobotId) : null)
-                    || robots.find(r => r.status === 'Delivering' || r.status === 'Arrived')
-                    || robots[0];
-                  return (
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono font-bold flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                      {activeRobot.name || activeRobot.id}: {activeRobot.yaw !== undefined ? `${(activeRobot.yaw).toFixed(2)} rad` : 'Sẵn sàng'}
-                    </span>
-                  );
-                })()}
-              </div>
-              <p className="text-[11px] text-slate-500 font-medium">
-                Nhấp vào bàn trên sơ đồ để chọn điểm giao món ăn cho AMR
-              </p>
+            <div className="flex items-center gap-2 flex-wrap min-w-0">
+              <span className="text-xs font-bold text-slate-900 tracking-tight whitespace-nowrap">
+                Bản Đồ Quán &amp; Robot
+              </span>
+              {robots && robots.length > 0 && (() => {
+                const activeRobot = (selectedRobotId ? robots.find(r => r.id === selectedRobotId) : null)
+                  || robots.find(r => r.status === 'Delivering' || r.status === 'Arrived')
+                  || robots[0];
+                return (
+                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono font-bold flex items-center gap-1 whitespace-nowrap">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    {activeRobot.name || activeRobot.id}: {activeRobot.yaw !== undefined ? `${(activeRobot.yaw).toFixed(2)} rad` : 'Sẵn sàng'}
+                  </span>
+                );
+              })()}
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
             {(onToggleChime !== undefined || chimeEnabled !== undefined) && (
               <button
                 type="button"
@@ -1265,10 +1260,10 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                <span className="text-xs font-bold text-slate-100 tracking-wider truncate">
+                <span className="text-[11px] font-bold text-slate-100 tracking-wider truncate">
                   {activeSlamMap?.name || 'Bản Đồ Mặt Bằng Nhà Hàng'}
                 </span>
-                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-mono shrink-0">
+                <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-mono shrink-0">
                   {effectiveMetadata.resolution}m/px
                 </span>
                 {robots && robots.length > 0 && (() => {
@@ -1276,24 +1271,24 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
                     || robots.find(r => r.status === 'Delivering')
                     || robots[0];
                   return (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/40 font-mono flex items-center gap-1 font-semibold shrink-0">
+                    <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/40 font-mono flex items-center gap-1 font-semibold shrink-0">
                       <Compass className="w-3 h-3 text-purple-400" />
                       {activeRobot.name || activeRobot.id}: {activeRobot.yaw !== undefined ? `${(activeRobot.yaw).toFixed(2)} rad` : 'Sẵn sàng'}
                     </span>
                   );
                 })()}
                 {resolvedWaypoints.length > 0 ? (
-                  <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-mono flex items-center gap-1 font-semibold shrink-0">
+                  <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-mono flex items-center gap-1 font-semibold shrink-0">
                     <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
                     Điểm Dừng ({resolvedWaypoints.length})
                   </span>
                 ) : (
-                  <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 font-mono flex items-center gap-1 font-semibold shrink-0">
+                  <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 font-mono flex items-center gap-1 font-semibold shrink-0">
                     Chưa có điểm dừng
                   </span>
                 )}
               </div>
-              <p className="text-[10px] sm:text-[11px] text-slate-400 font-medium hidden sm:block truncate mt-0.5">
+              <p className="text-xs sm:text-sm text-slate-400 font-medium hidden sm:block truncate mt-0.5">
                 Giám sát vị trí đội robot và sơ đồ điểm dừng tại nhà hàng
               </p>
             </div>
@@ -1313,7 +1308,7 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
             <button
               type="button"
               onClick={() => setShowRawSlam((prev) => !prev)}
-              className={`flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all border cursor-pointer shrink-0 ${
+              className={`flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs sm:text-xs font-bold transition-all border cursor-pointer shrink-0 ${
                 showRawSlam
                   ? 'bg-blue-600/30 text-blue-300 border-blue-500/50'
                   : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-slate-200'
@@ -1327,7 +1322,7 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
             <button
               type="button"
               onClick={() => setShowTrajectories((prev) => !prev)}
-              className={`flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all border cursor-pointer shrink-0 ${
+              className={`flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs sm:text-xs font-bold transition-all border cursor-pointer shrink-0 ${
                 showTrajectories
                   ? 'bg-emerald-600/30 text-emerald-300 border-emerald-500/50'
                   : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-slate-200'
@@ -1341,7 +1336,7 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
             <button
               type="button"
               onClick={() => setShowWaypoints((prev) => !prev)}
-              className={`flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all border cursor-pointer shrink-0 ${
+              className={`flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs sm:text-xs font-bold transition-all border cursor-pointer shrink-0 ${
                 showWaypoints
                   ? 'bg-cyan-600/30 text-cyan-300 border-cyan-500/50'
                   : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-slate-200'
@@ -1357,7 +1352,7 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
             <button
               type="button"
               onClick={() => setShowCoordinateOverlay((prev) => !prev)}
-              className={`flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all border cursor-pointer shrink-0 ${
+              className={`flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs sm:text-xs font-bold transition-all border cursor-pointer shrink-0 ${
                 showCoordinateOverlay
                   ? 'bg-amber-600/30 text-amber-300 border-amber-500/50'
                   : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-slate-200'
@@ -1401,12 +1396,12 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
       {/* Main Interactive Canvas Area */}
       <div
         ref={containerRef}
-        className={`relative flex-1 overflow-hidden flex items-center justify-center cursor-grab active:cursor-grabbing min-h-[320px] sm:min-h-[440px] h-[360px] sm:h-[480px] lg:h-[540px] w-full ${
+        className={`relative flex-1 overflow-hidden flex items-center justify-center cursor-grab active:cursor-grabbing min-h-[420px] sm:min-h-[520px] lg:min-h-[580px] w-full ${
           mode === 'simplified' ? 'bg-slate-100/70' : 'bg-slate-950'
         }`}
       >
         {mode === 'technical' && resolvedWaypoints.length === 0 && (
-          <div className="absolute top-2.5 sm:top-3 left-1/2 -translate-x-1/2 bg-amber-950/90 backdrop-blur-md border border-amber-500/50 text-amber-200 px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-xl sm:rounded-full text-[11px] sm:text-xs flex items-center gap-1.5 sm:gap-2 z-20 shadow-lg pointer-events-none max-w-[92%] text-center">
+          <div className="absolute top-2.5 sm:top-3 left-1/2 -translate-x-1/2 bg-amber-950/90 backdrop-blur-md border border-amber-500/50 text-amber-200 px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-xl sm:rounded-full text-[11px] flex items-center gap-1.5 sm:gap-2 z-20 shadow-lg pointer-events-none max-w-[92%] text-center">
             <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
             <span className="line-clamp-2 sm:line-clamp-none">
               Chưa có dữ liệu điểm dừng trên bản đồ mặt bằng.
@@ -1442,11 +1437,11 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
             }`}
           >
             <div className="flex items-center justify-between gap-3">
-              <span className={`font-extrabold text-sm ${mode === 'simplified' ? 'text-blue-700' : 'text-blue-400'}`}>
+              <span className={`font-extrabold text-xs ${mode === 'simplified' ? 'text-blue-700' : 'text-blue-400'}`}>
                 {hoveredTable.name}
               </span>
               <span
-                className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                className={`px-2 py-0.5 rounded text-xs font-bold ${
                   hoveredTable.status === 'waiting'
                     ? 'bg-amber-500/20 text-amber-600'
                     : hoveredTable.status === 'serving'
@@ -1458,20 +1453,20 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
               </span>
             </div>
             {mode === 'technical' && (
-              <div className="text-[11px] text-slate-400 font-mono">
+              <div className="text-xs text-slate-400 font-mono">
                 Tọa độ thực: X = {hoveredTable.worldX?.toFixed(2)}m | Y = {hoveredTable.worldY?.toFixed(2)}m
               </div>
             )}
             {hoveredTable.assignedRobot && (
-              <div className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1">
+              <div className="text-xs text-emerald-600 font-semibold flex items-center gap-1">
                 <span>
                   Robot đảm nhiệm: {hoveredTable.assignedRobot}
                   {hoveredTable.assignedCargoLevel ? ` (Khay ${hoveredTable.assignedCargoLevel})` : ''}
                 </span>
               </div>
             )}
-            <p className={`text-[10px] italic pt-1 ${mode === 'simplified' ? 'text-slate-500 border-t border-slate-100' : 'text-slate-400 border-t border-slate-800'}`}>
-              Nhấp chuột để chọn bàn này cho khay xuất món KDS
+            <p className={`text-xs italic pt-1 ${mode === 'simplified' ? 'text-slate-500 border-t border-slate-100' : 'text-slate-400 border-t border-slate-800'}`}>
+              Chạm để chọn bàn cho khay giao món
             </p>
           </div>
         )}
@@ -1484,13 +1479,13 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <Bell className="w-3.5 h-3.5 text-[#b45309] shrink-0" />
-                  <span className="font-heading font-bold text-[11.5px] text-[#78350f] truncate">
+                  <span className="font-heading font-bold text-xs text-[#78350f] truncate">
                     {arrivalAlert.robotCode} Đã Tới {arrivalAlert.tableName}
                     {arrivalAlert.stationName ? ` (${arrivalAlert.stationName})` : ''}
                   </span>
                 </div>
                 <span
-                  className={`px-2 py-0.5 rounded-full text-[9px] font-mono font-bold border shrink-0 ${
+                  className={`px-2 py-0.5 rounded-full text-[11px] font-mono font-bold border shrink-0 ${
                     arrivalAlert.chimePlayed !== false
                       ? 'bg-[#dbf9eb] border-[#10b981] text-[#064e3b]'
                       : 'bg-slate-100 border-slate-300 text-slate-600'
@@ -1501,20 +1496,20 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
               </div>
 
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#f59e0b] text-[#0f172a] font-mono font-bold text-[10px]">
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#f59e0b] text-[#0f172a] font-mono font-bold text-xs">
                   <Layers className="w-3 h-3 shrink-0" />
                   <span>
                     LẤY MÓN: KHAY {arrivalAlert.cargoLevel} ({arrivalAlert.cargoLevel === 1 ? 'TẦNG DƯỚI' : 'TẦNG TRÊN'})
                   </span>
                 </span>
                 {arrivalAlert.orderId && (
-                  <span className="font-mono font-medium text-[10px] text-[#92400e]">
+                  <span className="font-mono font-medium text-xs text-[#92400e]">
                     Đơn: {arrivalAlert.orderId}
                   </span>
                 )}
               </div>
 
-              <p className="text-[10px] font-medium text-[#78350f] leading-snug">
+              <p className="text-xs font-medium text-[#78350f] leading-snug">
                 {arrivalAlert.nextTableName
                   ? `Nhân viên lấy món ở Khay ${arrivalAlert.cargoLevel} và bấm xác nhận để đi tiếp ${arrivalAlert.nextTableName}.`
                   : `Nhân viên lấy món ở Khay ${arrivalAlert.cargoLevel} và bấm xác nhận để robot quay về Bếp.`}
@@ -1525,11 +1520,11 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
             <div className="flex sm:hidden items-center justify-between gap-2 absolute bottom-2.5 left-2.5 right-2.5 bg-[#fffbeb]/95 backdrop-blur-md border-[1.5px] border-[#f59e0b] rounded-[10px] px-2.5 py-2 shadow-lg z-20 pointer-events-none">
               <div className="flex items-center gap-1.5 min-w-0">
                 <Bell className="w-3.5 h-3.5 text-[#b45309] shrink-0" />
-                <span className="text-[10.5px] font-bold text-[#78350f] truncate">
+                <span className="text-xs font-bold text-[#78350f] truncate">
                   {arrivalAlert.robotCode} đã tới {arrivalAlert.tableName} • Lấy món Khay {arrivalAlert.cargoLevel}
                 </span>
               </div>
-              <span className="px-2 py-0.5 rounded-md bg-[#f59e0b] text-[#0f172a] font-mono font-bold text-[9.5px] shrink-0">
+              <span className="px-2 py-0.5 rounded-md bg-[#f59e0b] text-[#0f172a] font-mono font-bold text-xs shrink-0">
                 KHAY {arrivalAlert.cargoLevel}
               </span>
             </div>
@@ -1540,23 +1535,23 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
         {mode === 'technical' && hoveredWaypoint && (
           <div className="absolute top-4 right-4 bg-slate-900/95 backdrop-blur-md border border-cyan-500/40 text-white rounded-xl p-3 shadow-2xl text-xs space-y-1.5 pointer-events-none z-20 max-w-xs animate-in fade-in">
             <div className="flex items-center justify-between gap-3">
-              <span className="font-extrabold text-sm text-cyan-400 flex items-center gap-1">
+              <span className="font-extrabold text-xs text-cyan-400 flex items-center gap-1">
                 <MapPin className="w-3.5 h-3.5" />
                 {hoveredWaypoint.name}
               </span>
-              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+              <span className="px-2 py-0.5 rounded text-xs font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
                 {(hoveredWaypoint.type || 'waypoint').toUpperCase()}
               </span>
             </div>
-            <div className="text-[11px] text-slate-300 font-mono">
+            <div className="text-xs text-slate-300 font-mono">
               Tọa độ: X = {hoveredWaypoint.worldX.toFixed(2)}m | Y = {hoveredWaypoint.worldY.toFixed(2)}m
             </div>
             {typeof hoveredWaypoint.theta === 'number' && (
-              <div className="text-[10px] text-amber-300 font-mono">
+              <div className="text-xs text-amber-300 font-mono">
                 Góc xoay (θ): {(hoveredWaypoint.theta * (180 / Math.PI)).toFixed(1)}° ({hoveredWaypoint.theta.toFixed(2)} rad)
               </div>
             )}
-            <p className="text-[10px] text-slate-400 italic pt-1 border-t border-slate-800">
+            <p className="text-xs text-slate-400 italic pt-1 border-t border-slate-800">
               Tọa độ điểm dừng điều hướng
             </p>
           </div>
@@ -1564,7 +1559,7 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
 
         {/* Realtime Coordinate Crosshair Display (Technical Only) */}
         {mode === 'technical' && showCoordinateOverlay && hoveredCoord && (
-          <div className="absolute bottom-3 left-3 bg-slate-950/85 backdrop-blur-sm border border-slate-800 rounded-lg px-3 py-1.5 text-[10px] font-mono text-slate-400 flex items-center gap-3 z-20">
+          <div className="absolute bottom-3 left-3 bg-slate-950/85 backdrop-blur-sm border border-slate-800 rounded-lg px-3 py-1.5 text-xs font-mono text-slate-400 flex items-center gap-3 z-20">
             <span className="flex items-center gap-1 text-blue-400">
               <Crosshair className="w-3 h-3" />
               <span>
@@ -1583,7 +1578,7 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
 
       {/* Map Legend Footer */}
       {mode === 'simplified' ? (
-        <div className="px-3 sm:px-4 py-2 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-4 text-[10px] sm:text-[11px] text-slate-600">
+        <div className="px-3 py-1.5 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-3 text-[11px] sm:text-xs text-slate-600">
           <div className="flex items-center gap-2.5 sm:gap-3 overflow-x-auto no-scrollbar py-0.5">
             <span className="font-bold text-slate-700 shrink-0">Chú thích sơ đồ:</span>
             <span className="flex items-center gap-1 shrink-0">
@@ -1602,12 +1597,12 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
               <span className="w-2.5 h-2.5 rounded bg-blue-600" /> Robot AMR
             </span>
           </div>
-          <span className="text-[10px] text-slate-500 font-mono truncate">
+          <span className="text-xs text-slate-500 font-mono truncate">
             Nhấp bàn trên sơ đồ để chọn lệnh • Tự động khớp lệnh KDS
           </span>
         </div>
       ) : (
-        <div className="px-3 sm:px-4 py-2 bg-slate-950/90 border-t border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-4 text-[10px] sm:text-[11px] text-slate-400">
+        <div className="px-3 sm:px-4 py-2 bg-slate-950/90 border-t border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-4 text-xs sm:text-sm text-slate-400">
           <div className="flex items-center gap-2.5 sm:gap-4 overflow-x-auto no-scrollbar py-0.5">
             <span className="font-bold text-slate-300 shrink-0">Chú thích sơ đồ:</span>
             <span className="flex items-center gap-1 shrink-0">
@@ -1627,7 +1622,7 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
             </span>
           </div>
 
-          <div className="text-[10px] text-slate-400 font-mono truncate">
+          <div className="text-xs text-slate-400 font-mono truncate">
             Gốc: ({effectiveMetadata.originX}m, {effectiveMetadata.originY}m) • Trạm: {resolvedStations.length} • Điểm dừng: {resolvedWaypoints.length}
           </div>
         </div>

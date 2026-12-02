@@ -88,7 +88,7 @@ tr {
 }
 
 .Toastify__toast {
-  font-family: 'Inter', sans-serif !important;
+  font-family: 'Plus Jakarta Sans', 'Outfit', system-ui, -apple-system, sans-serif !important;
   font-weight: 600 !important;
   font-size: 13px !important;
   border-radius: 16px !important;

@@ -381,7 +381,7 @@ export const MapStationManager: React.FC<MapStationManagerProps> = ({
             <MapIcon className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+            <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
               <span>Quản Lý Bản Đồ Mặt Bằng & Trạm Điều Phối</span>
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -482,19 +482,19 @@ export const MapStationManager: React.FC<MapStationManagerProps> = ({
           {/* Active Map Overview Cards */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
-              <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Bản Đồ Hiện Tại</span>
+              <span className="text-[11px] font-mono text-slate-400 uppercase tracking-wider block">Bản Đồ Hiện Tại</span>
               <span className="text-xs font-bold text-slate-800 truncate block mt-0.5">{activeMap?.name || 'Chưa nạp bản đồ'}</span>
             </div>
             <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
-              <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Độ Phân Giải</span>
+              <span className="text-[11px] font-mono text-slate-400 uppercase tracking-wider block">Độ Phân Giải</span>
               <span className="text-xs font-bold text-blue-700 font-mono block mt-0.5">{activeMap?.resolution || resolution} m/pixel</span>
             </div>
             <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
-              <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Tọa Độ Gốc</span>
+              <span className="text-[11px] font-mono text-slate-400 uppercase tracking-wider block">Tọa Độ Gốc</span>
               <span className="text-xs font-bold text-slate-700 font-mono block mt-0.5">X: {activeMap?.originX || originX}m, Y: {activeMap?.originY || originY}m</span>
             </div>
             <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
-              <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block">Tổng Số Trạm</span>
+              <span className="text-[11px] font-mono text-slate-400 uppercase tracking-wider block">Tổng Số Trạm</span>
               <span className="text-xs font-bold text-emerald-700 font-mono block mt-0.5">{stationList.length} Trạm đã gán</span>
             </div>
           </div>
@@ -508,7 +508,7 @@ export const MapStationManager: React.FC<MapStationManagerProps> = ({
                   <span>1. Tệp Ảnh Bản Đồ Mặt Bằng (.pgm, .png, .jpg)</span>
                 </span>
                 {selectedMapFile && (
-                  <span className="text-[10px] text-emerald-600 font-mono font-bold">
+                  <span className="text-xs text-emerald-600 font-mono font-bold">
                     Đã chọn {Math.round(selectedMapFile.size / 1024)} KB
                   </span>
                 )}
@@ -538,7 +538,7 @@ export const MapStationManager: React.FC<MapStationManagerProps> = ({
                       className="max-h-32 max-w-full rounded-lg object-contain border border-slate-200 bg-slate-900/5 p-1"
                     />
                     <span className="text-xs font-bold text-slate-700">{selectedMapFile?.name || 'Ảnh bản đồ hiện tại'}</span>
-                    <span className="text-[10px] text-blue-600 font-semibold hover:underline">Nhấn để thay đổi ảnh khác</span>
+                    <span className="text-xs text-blue-600 font-semibold hover:underline">Nhấn để thay đổi ảnh khác</span>
                   </div>
                 ) : (
                   <div className="space-y-1.5">
@@ -546,7 +546,7 @@ export const MapStationManager: React.FC<MapStationManagerProps> = ({
                       <Upload className="w-5 h-5" />
                     </div>
                     <p className="text-xs font-bold text-slate-800">Kéo thả ảnh bản đồ hoặc bấm để duyệt tệp</p>
-                    <p className="text-[11px] text-slate-400">Hỗ trợ tệp ảnh bản đồ mặt bằng: .png, .jpg, .pgm</p>
+                    <p className="text-xs text-slate-400">Hỗ trợ tệp ảnh bản đồ mặt bằng: .png, .jpg, .pgm</p>
                   </div>
                 )}
               </div>
@@ -560,7 +560,7 @@ export const MapStationManager: React.FC<MapStationManagerProps> = ({
                   <span>2. Tệp Danh Sách Điểm Trạm (Tùy chọn)</span>
                 </span>
                 {parsedWaypointsFromFile.length > 0 && (
-                  <span className="text-[10px] text-emerald-600 font-mono font-bold">
+                  <span className="text-xs text-emerald-600 font-mono font-bold">
                     {parsedWaypointsFromFile.length} trạm được tìm thấy
                   </span>
                 )}
@@ -588,10 +588,10 @@ export const MapStationManager: React.FC<MapStationManagerProps> = ({
                       <CheckCircle2 className="w-5 h-5" />
                     </div>
                     <p className="text-xs font-bold text-slate-800">{selectedWaypointsFile.name}</p>
-                    <p className="text-[11px] text-indigo-700 font-medium font-mono">
+                    <p className="text-xs text-indigo-700 font-medium font-mono">
                       {parsedWaypointsFromFile.length} điểm dừng được nạp tự động
                     </p>
-                    <span className="text-[10px] text-indigo-600 font-semibold hover:underline block pt-1">
+                    <span className="text-xs text-indigo-600 font-semibold hover:underline block pt-1">
                       Nhấn để chọn tệp danh sách trạm khác
                     </span>
                   </div>
@@ -601,7 +601,7 @@ export const MapStationManager: React.FC<MapStationManagerProps> = ({
                       <FileCode className="w-5 h-5" />
                     </div>
                     <p className="text-xs font-bold text-slate-800">Chọn tệp cấu hình điểm dừng từ robot</p>
-                    <p className="text-[11px] text-slate-400">Nếu không có, bạn có thể tự thêm trạm thủ công tại mục "Danh Sách Trạm"</p>
+                    <p className="text-xs text-slate-400">Nếu không có, bạn có thể tự thêm trạm thủ công tại mục "Danh Sách Trạm"</p>
                   </div>
                 )}
               </div>
@@ -610,7 +610,7 @@ export const MapStationManager: React.FC<MapStationManagerProps> = ({
 
           {/* Map Metadata Config Fields */}
           <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-4">
-            <h4 className="text-xs font-extrabold text-slate-900 flex items-center gap-2">
+            <h4 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
               <Layers className="w-3.5 h-3.5 text-blue-600" />
               <span>Cấu Hình Tọa Độ & Thông Số Bản Đồ Mặt Bằng</span>
             </h4>
@@ -696,11 +696,11 @@ export const MapStationManager: React.FC<MapStationManagerProps> = ({
           {/* Quick Add Station Form */}
           <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-extrabold text-slate-900 flex items-center gap-2">
+              <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
                 <Plus className="w-3.5 h-3.5 text-blue-600" />
                 <span>Thêm Điểm Trạm Mới Vào Sơ Đồ</span>
               </h3>
-              <span className="text-[10px] text-slate-500 font-mono">Tọa độ tính bằng mét</span>
+              <span className="text-xs text-slate-500 font-mono">Tọa độ tính bằng mét</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 text-xs">
@@ -767,7 +767,7 @@ export const MapStationManager: React.FC<MapStationManagerProps> = ({
           {/* Stations Table */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-extrabold text-slate-900 flex items-center gap-2">
+              <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
                 <MapPin className="w-3.5 h-3.5 text-rose-500" />
                 <span>Danh Sách Trạm Trong Sơ Đồ ({stationList.length} Trạm)</span>
               </h3>
@@ -791,7 +791,7 @@ export const MapStationManager: React.FC<MapStationManagerProps> = ({
               <div className="p-8 text-center bg-slate-50 border border-dashed border-slate-200 rounded-2xl">
                 <MapPin className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                 <p className="text-xs font-bold text-slate-700">Chưa có trạm nào trong sơ đồ quán</p>
-                <p className="text-[11px] text-slate-400 mt-1">
+                <p className="text-xs text-slate-400 mt-1">
                   Hãy thêm trạm mới bằng biểu mẫu bên trên hoặc tải lên tệp danh sách điểm dừng tại mục "Tải Lên".
                 </p>
               </div>
@@ -799,7 +799,7 @@ export const MapStationManager: React.FC<MapStationManagerProps> = ({
               <div className="border border-slate-200 rounded-2xl overflow-hidden shadow-2xs">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold font-mono text-[11px]">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold font-mono text-xs">
                       <tr>
                         <th className="py-2.5 px-3">Mã Trạm</th>
                         <th className="py-2.5 px-3">Tên Trạm</th>
@@ -811,7 +811,7 @@ export const MapStationManager: React.FC<MapStationManagerProps> = ({
                     <tbody className="divide-y divide-slate-100 font-medium">
                       {stationList.map((st) => (
                         <tr key={st.id} className="hover:bg-slate-50/80 transition-colors">
-                          <td className="py-2.5 px-3 font-mono text-[11px] font-bold text-blue-700">
+                          <td className="py-2.5 px-3 font-mono text-xs font-bold text-blue-700">
                             {st.id}
                           </td>
                           <td className="py-2.5 px-3 font-bold text-slate-800">
@@ -819,7 +819,7 @@ export const MapStationManager: React.FC<MapStationManagerProps> = ({
                           </td>
                           <td className="py-2.5 px-3">
                             <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold font-mono border ${
+                              className={`px-2 py-0.5 rounded-full text-[11px] font-bold font-mono border ${
                                 st.type === 'Pickup' || st.type === 'Kitchen'
                                   ? 'bg-blue-50 text-blue-700 border-blue-200'
                                   : st.type === 'Charging' || st.type === 'ChargingDock'
@@ -864,19 +864,19 @@ export const MapStationManager: React.FC<MapStationManagerProps> = ({
         <div className="p-4 sm:p-6 space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-xs font-extrabold text-slate-900 flex items-center gap-2">
+              <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
                 <Eye className="w-3.5 h-3.5 text-blue-600" />
                 <span>Xem Trước Trực Quan Tọa Độ Trạm & Bàn Ăn</span>
               </h3>
-              <p className="text-[11px] text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-500 mt-0.5">
                 Các điểm trạm được đánh dấu trực quan trên bản đồ mặt bằng cùng vị trí đội robot hiện thời.
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <span className="text-[10px] font-mono text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200 font-bold">
+              <span className="text-xs font-mono text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200 font-bold">
                 {stationList.length} Điểm Trạm
               </span>
-              <span className="text-[10px] font-mono text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+              <span className="text-xs font-mono text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
                 {tables.length} Bàn Ăn
               </span>
             </div>
