@@ -68,7 +68,7 @@ interface TableNode {
   tableNo?: string;
   name: string;
   zone: string;
-  status: "occupied" | "serving" | "empty" | "waiting";
+  status: "occupied" | "serving" | "served" | "empty" | "waiting";
   currentOrders?: string[];
   guestsCount?: number;
   assignedRobot?: string | null;
@@ -96,13 +96,15 @@ export const mapBackendTables = (backendTables?: any[]): TableNode[] => {
       tableNo: rawNo,
       name: t.tableName || (rawNo ? (rawNo.startsWith("Bàn") ? rawNo : `Bàn ${rawNo}`) : `Bàn ${t.id}`),
       zone: t.zone || "Khu Trong Nhà",
-      status: (statusKey === "serving" || statusKey === "served"
+      status: (statusKey === "serving"
         ? "serving"
-        : statusKey === "occupied"
-          ? "occupied"
-          : statusKey === "waiting" || statusKey === "waitingforservice"
-            ? "waiting"
-            : "empty") as TableNode["status"],
+        : statusKey === "served"
+          ? "served"
+          : statusKey === "occupied"
+            ? "occupied"
+            : statusKey === "waiting" || statusKey === "waitingforservice"
+              ? "waiting"
+              : "empty") as TableNode["status"],
       guestsCount: t.capacity || 4,
       currentOrders: t.currentOrders || [],
       assignedRobot: t.assignedRobotCode || null,
@@ -1462,7 +1464,7 @@ export const StaffKdsPage: React.FC = () => {
   ) => {
     e.stopPropagation();
     const newStatus: TableNode["status"] =
-      table.status === "occupied" ? "empty" : "occupied";
+      table.status === "occupied" || table.status === "served" ? "empty" : "occupied";
 
     // Optimistic UI update
     setTables((prev) =>
@@ -1883,11 +1885,11 @@ export const StaffKdsPage: React.FC = () => {
         return;
       }
 
-      // Cập nhật bàn vừa trả món sang Có Khách (occupied)
+      // Cập nhật bàn vừa trả món sang Đã phục vụ (served)
       setTables((prev) =>
         prev.map((t) =>
           t.name.toLowerCase() === currentLeg.tableNo.toLowerCase()
-            ? { ...t, status: "occupied", assignedRobot: null }
+            ? { ...t, status: "served", assignedRobot: null }
             : t,
         ),
       );
@@ -1991,6 +1993,7 @@ export const StaffKdsPage: React.FC = () => {
         !excludedTables.has(t.name) &&
         t.status !== "occupied" &&
         t.status !== "serving" &&
+        t.status !== "served" &&
         t.status !== "waiting" &&
         Boolean(t.stationId || t.stationName),
     );
@@ -3464,8 +3467,9 @@ export const StaffKdsPage: React.FC = () => {
                       !isServing &&
                       (table.status === "waiting" ||
                         (Boolean(table.currentOrders) && table.currentOrders!.length > 0));
-                    const isOccupied = !isServing && !isWaiting && table.status === "occupied";
-                    const isEmpty = !isServing && !isWaiting && !isOccupied;
+                    const isServed = !isServing && !isWaiting && table.status === "served";
+                    const isOccupied = !isServing && !isWaiting && !isServed && table.status === "occupied";
+                    const isEmpty = !isServing && !isWaiting && !isServed && !isOccupied;
 
                     const hasStation = Boolean(table.stationId || table.stationName);
 
@@ -3480,9 +3484,11 @@ export const StaffKdsPage: React.FC = () => {
                               ? "border-blue-500 bg-blue-50/80 shadow-[0_0_12px_rgba(59,130,246,0.3)] ring-2 ring-blue-500/30"
                               : isWaiting
                                 ? "border-amber-300 bg-amber-50/50 hover:border-amber-400"
-                                : isOccupied
-                                  ? "border-emerald-300 bg-emerald-50/30 hover:border-emerald-400"
-                                  : "border-slate-200 bg-slate-50/50 hover:border-slate-300"
+                                : isServed
+                                  ? "border-teal-200 bg-teal-50/40 hover:border-teal-300"
+                                  : isOccupied
+                                    ? "border-emerald-300 bg-emerald-50/30 hover:border-emerald-400"
+                                    : "border-slate-200 bg-slate-50/50 hover:border-slate-300"
                         }`}
                       >
                         {/* Top Row: Name, Station & Status Badge */}
@@ -3522,18 +3528,22 @@ export const StaffKdsPage: React.FC = () => {
                                   ? "bg-blue-600 text-white shadow-xs"
                                   : isWaiting
                                     ? "bg-amber-500 text-white"
-                                    : isOccupied
-                                      ? "bg-emerald-600 text-white"
-                                      : "bg-slate-200 text-slate-600"
+                                    : isServed
+                                      ? "bg-teal-50 text-teal-700 border border-teal-200"
+                                      : isOccupied
+                                        ? "bg-emerald-600 text-white"
+                                        : "bg-slate-200 text-slate-600"
                               }`}
                             >
                               {isServing
                                 ? "Đang giao"
                                 : isWaiting
                                   ? "Chờ món"
-                                  : isOccupied
-                                    ? "Có khách"
-                                    : "Bàn trống"}
+                                  : isServed
+                                    ? "Đã phục vụ"
+                                    : isOccupied
+                                      ? "Có khách"
+                                      : "Bàn trống"}
                             </span>
                           </div>
                         </div>
@@ -3550,6 +3560,10 @@ export const StaffKdsPage: React.FC = () => {
                               <span className="text-amber-800 font-bold bg-amber-100 px-1.5 py-0.5 rounded">
                                 Bếp Cần Ra Món
                               </span>
+                            ) : isServed ? (
+                              <span className="text-teal-700 font-medium">
+                                Đã giao món • Chờ thanh toán
+                              </span>
                             ) : isOccupied ? (
                               <span className="text-emerald-700 font-medium">
                                 {table.guestsCount || 4} Khách đang ngồi
@@ -3564,7 +3578,7 @@ export const StaffKdsPage: React.FC = () => {
                         <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between text-xs">
                           {/* Quick Occupancy Toggle */}
                           <div className="flex items-center gap-1">
-                            {isOccupied ? (
+                            {isOccupied || isServed ? (
                               <button
                                 type="button"
                                 onClick={(e) => handleToggleTableOccupied(e, table)}
@@ -3687,18 +3701,22 @@ export const StaffKdsPage: React.FC = () => {
                         ? "bg-amber-100 text-amber-800 border border-amber-200"
                         : currentSelectedTable.status === "serving"
                           ? "bg-blue-100 text-blue-800 border border-blue-200 animate-pulse"
-                          : currentSelectedTable.status === "occupied"
-                              ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
-                              : "bg-slate-100 text-slate-700 border border-slate-200"
+                          : currentSelectedTable.status === "served"
+                            ? "bg-teal-50 text-teal-700 border border-teal-200"
+                            : currentSelectedTable.status === "occupied"
+                                ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
+                                : "bg-slate-100 text-slate-700 border border-slate-200"
                     }`}
                   >
                     {currentSelectedTable.status === "waiting"
                       ? "Đang chờ món ăn"
                       : currentSelectedTable.status === "serving"
                         ? "Đang giao"
-                        : currentSelectedTable.status === "occupied"
-                            ? "Khách đang dùng bữa"
-                            : "Đang đón khách"}
+                        : currentSelectedTable.status === "served"
+                          ? "Đã phục vụ"
+                          : currentSelectedTable.status === "occupied"
+                              ? "Khách đang dùng bữa"
+                              : "Đang đón khách"}
                   </span>
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
@@ -5535,6 +5553,7 @@ export const StaffKdsPage: React.FC = () => {
                                 t.name !== other &&
                                 t.status !== "occupied" &&
                                 t.status !== "serving" &&
+                                t.status !== "served" &&
                                 t.status !== "waiting",
                             );
                             setRerouteNewTable(avail?.name || "");
@@ -5577,6 +5596,7 @@ export const StaffKdsPage: React.FC = () => {
                             !tray2Tables.includes(t.name) &&
                             t.status !== "occupied" &&
                             t.status !== "serving" &&
+                            t.status !== "served" &&
                             t.status !== "waiting" &&
                             Boolean(t.stationId || t.stationName),
                         );
@@ -5605,6 +5625,7 @@ export const StaffKdsPage: React.FC = () => {
                             !tray1Tables.includes(t.name) &&
                             t.status !== "occupied" &&
                             t.status !== "serving" &&
+                            t.status !== "served" &&
                             t.status !== "waiting" &&
                             Boolean(t.stationId || t.stationName),
                         );
@@ -5675,6 +5696,7 @@ export const StaffKdsPage: React.FC = () => {
                         !excluded.includes(t.name) &&
                         t.status !== "occupied" &&
                         t.status !== "serving" &&
+                        t.status !== "served" &&
                         t.status !== "waiting" &&
                         Boolean(t.stationId || t.stationName)
                       );

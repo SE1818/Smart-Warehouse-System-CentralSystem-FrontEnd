@@ -33,7 +33,7 @@ export interface MapTableNode {
   id: string;
   name: string;
   zone: string;
-  status: 'occupied' | 'serving' | 'empty' | 'waiting';
+  status: 'occupied' | 'serving' | 'served' | 'empty' | 'waiting';
   guestsCount?: number;
   currentOrders?: string[];
   assignedRobot?: string | null;
@@ -845,6 +845,9 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
         } else if (table.status === 'serving') {
           statusBadgeColor = '#2563eb';
           tableBorder = '#2563eb';
+        } else if (table.status === 'served') {
+          statusBadgeColor = '#0d9488';
+          tableBorder = '#0d9488';
         } else if (table.status === 'occupied') {
           statusBadgeColor = '#10b981';
           tableBorder = '#10b981';
@@ -885,6 +888,9 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
         } else if (table.status === 'serving') {
           fillColor = '#2563eb';
           ringColor = '#60a5fa';
+        } else if (table.status === 'served') {
+          fillColor = '#0d9488';
+          ringColor = '#2dd4bf';
         } else if (table.status === 'occupied') {
           fillColor = '#8b5cf6';
           ringColor = '#c084fc';
@@ -1446,6 +1452,8 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
                     ? 'bg-amber-500/20 text-amber-600'
                     : hoveredTable.status === 'serving'
                     ? 'bg-blue-500/20 text-blue-600'
+                    : hoveredTable.status === 'served'
+                    ? 'bg-teal-500/20 text-teal-700'
                     : 'bg-slate-200 text-slate-700'
                 }`}
               >
@@ -1588,6 +1596,9 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
               <span className="w-2.5 h-2.5 rounded-full bg-blue-500" /> Đang phục vụ
             </span>
             <span className="flex items-center gap-1 shrink-0">
+              <span className="w-2.5 h-2.5 rounded-full bg-teal-600" /> Đã phục vụ
+            </span>
+            <span className="flex items-center gap-1 shrink-0">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Có khách
             </span>
             <span className="flex items-center gap-1 shrink-0">
@@ -1610,6 +1621,9 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
             </span>
             <span className="flex items-center gap-1 shrink-0">
               <span className="w-2.5 h-2.5 rounded-full bg-blue-500" /> Đang phục vụ
+            </span>
+            <span className="flex items-center gap-1 shrink-0">
+              <span className="w-2.5 h-2.5 rounded-full bg-teal-600" /> Đã phục vụ
             </span>
             <span className="flex items-center gap-1 shrink-0">
               <span className="w-2.5 h-2.5 rounded-full bg-slate-500" /> Bàn trống
