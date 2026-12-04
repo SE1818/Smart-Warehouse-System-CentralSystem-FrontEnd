@@ -22,11 +22,11 @@ import {
   type WorldPoint,
 } from '@/utils/rosCoordinates';
 import {
+  robotService,
   type SlamMapResponse,
   type SlamMapStationDto,
   type SlamMapWaypointDto,
 } from '@/services/robot';
-import { sqliteService } from '@/services/sqliteService';
 import { normalizeTableCode } from '@/utils/tableMatching';
 
 export interface MapTableNode {
@@ -165,13 +165,13 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
   const [isLoadingMap, setIsLoadingMap] = useState<boolean>(false);
   const [sqliteWaypoints, setSqliteWaypoints] = useState<SlamMapWaypointDto[]>([]);
 
-  // Function to load waypoints saved in local SQLite
+  // Function to load waypoints from backend API
   const loadSqliteWaypoints = useCallback(async () => {
     try {
-      const wps = await sqliteService.getWaypoints();
+      const wps = await robotService.getWaypoints();
       setSqliteWaypoints(wps);
     } catch (e) {
-      console.warn('Lỗi tải waypoints từ SQLite:', e);
+      console.warn('Lỗi tải danh sách điểm trạm từ máy chủ:', e);
     }
   }, []);
 
@@ -214,18 +214,21 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
     return () => window.removeEventListener('vora:slam-map-updated', handleSlamUpdate);
   }, [loadSqliteWaypoints]);
 
-  // 1. Fetch SLAM map metadata from local SQLite cache
+  // 1. Fetch active SLAM map metadata & embedded image from Robot Service API
   const fetchActiveMap = useCallback(async () => {
     setIsLoadingMap(true);
     try {
-      // Try local SQLite first
-      const localMap = await sqliteService.getSlamMap();
-      if (localMap) {
-        setActiveSlamMap(localMap);
+      const activeMap = await robotService.getActiveSlamMap();
+      if (activeMap) {
+        setActiveSlamMap(activeMap);
+        if (activeMap.waypoints && activeMap.waypoints.length > 0) {
+          setSqliteWaypoints(activeMap.waypoints);
+        } else {
+          await loadSqliteWaypoints();
+        }
       }
-      await loadSqliteWaypoints();
     } catch (err) {
-      console.warn('Lỗi tải metadata SLAM Map từ SQLite:', err);
+      console.warn('Lỗi tải metadata bản đồ từ máy chủ:', err);
     } finally {
       setIsLoadingMap(false);
     }

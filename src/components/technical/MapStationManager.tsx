@@ -286,13 +286,17 @@ export const MapStationManager: React.FC<MapStationManagerProps> = ({
     try {
       const formData = new FormData();
       if (selectedMapFile) {
-        formData.append('mapFile', selectedMapFile);
+        if (mapPreviewUrl && mapPreviewUrl.startsWith('data:image/')) {
+          formData.append('mapDataUrl', mapPreviewUrl);
+        } else {
+          formData.append('mapFile', selectedMapFile);
+        }
       }
-      if (selectedWaypointsFile) {
-        formData.append('waypointsFile', selectedWaypointsFile);
-      } else if (parsedWaypointsFromFile.length > 0) {
+      if (parsedWaypointsFromFile.length > 0) {
         formData.append('waypointsJson', JSON.stringify(parsedWaypointsFromFile));
-      } else if (stationList.length > 0) {
+      } else if (selectedWaypointsFile) {
+        formData.append('waypointsFile', selectedWaypointsFile);
+      } else {
         formData.append('waypointsJson', JSON.stringify(stationList));
       }
 
@@ -304,8 +308,14 @@ export const MapStationManager: React.FC<MapStationManagerProps> = ({
       const result = await robotService.uploadMap(formData);
       if (result && result.success) {
         showStatus('Tải lên sơ đồ và điểm trạm thành công! Đã đồng bộ sơ đồ tới đội robot.', 'success');
+        setSelectedMapFile(null);
+        setSelectedWaypointsFile(null);
+        setParsedWaypointsFromFile([]);
         if (result.map) {
           setActiveMap(result.map);
+          if (result.map.mapUrl) {
+            setMapPreviewUrl(result.map.mapUrl);
+          }
           if (result.map.waypoints) {
             setStationList(result.map.waypoints);
           }

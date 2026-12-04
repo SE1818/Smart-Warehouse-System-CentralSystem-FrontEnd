@@ -277,27 +277,25 @@ export const robotService = {
 
 
 
-  // Get active SLAM map metadata (Fallback: SQLite cache or default)
+  // Get active SLAM map metadata (Primary: BE API persisted in SQLite/PostgreSQL; Fallback: empty state)
 
   async getActiveSlamMap(): Promise<SlamMapResponse> {
 
     try {
 
-      const localMap = await sqliteService.getSlamMap();
+      const response = await apiClient.get<SlamMapResponse>('/v1/robots/map/active');
 
-      if (localMap && localMap.mapId) {
+      if (response.data && response.data.mapId) {
 
-        return localMap;
+        return response.data;
 
       }
 
     } catch (e) {
 
-      console.warn('[robotService] Lỗi đọc SLAM Map từ SQLite:', e);
+      console.warn('[robotService] Không thể tải SLAM Map từ máy chủ:', e);
 
     }
-
-
 
     return {
 
