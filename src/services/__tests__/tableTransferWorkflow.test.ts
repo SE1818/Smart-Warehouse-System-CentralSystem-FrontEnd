@@ -830,6 +830,59 @@ describe('Weekly Report #9 — FE F-07 Reroute Conflict/SignalR & F-09 Nearest D
     expect(normalizeEnumKey('WaitingForService')).toBe('waitingforservice');
     expect(normalizeEnumKey('Serving')).toBe('serving');
   });
+
+  it('calls POST /v1/tasks/{taskId}/defer-stop and returns promoted leg payload on deferCurrentStop', async () => {
+    post.mockResolvedValue({
+      data: {
+        success: true,
+        message: 'Đã hoãn Khay 1 và điều phối Robot giao Khay 2 trước.',
+        deferredTaskId: 'task-tray1',
+        deferredTableNo: 'Bàn 01',
+        deferredCargoLevel: 1,
+        newPriority: 10,
+        activeTaskId: 'task-tray2',
+        activeStationId: 'st-02',
+        activeStationName: 'ST02',
+        activeTableNo: 'Bàn 02',
+        activeCargoLevel: 2,
+      },
+    });
+
+    const res = await robotService.deferCurrentStop(
+      'task-tray1',
+      'Tạm dừng bàn hiện tại để giao khay tiếp theo trước',
+      'Nhân viên KDS'
+    );
+
+    expect(post).toHaveBeenCalledWith('/v1/tasks/task-tray1/defer-stop', {
+      reason: 'Tạm dừng bàn hiện tại để giao khay tiếp theo trước',
+      requestedBy: 'Nhân viên KDS',
+    });
+    expect(res.success).toBe(true);
+    expect(res.deferredTaskId).toBe('task-tray1');
+    expect(res.activeTaskId).toBe('task-tray2');
+    expect(res.activeTableNo).toBe('Bàn 02');
+    expect(res.activeCargoLevel).toBe(2);
+  });
+
+  it('handles HTTP 409 ETM-14 lock gracefully in deferCurrentStop', async () => {
+    post.mockRejectedValue({
+      response: {
+        status: 409,
+        data: {
+          success: false,
+          errorCode: 'ETM-14',
+          message: 'Robot đã tới bàn Bàn 01 (Arrived), khóa động cơ an toàn (ETM-14).',
+        },
+      },
+    });
+
+    const res = await robotService.deferCurrentStop('task-tray1');
+
+    expect(res.success).toBe(false);
+    expect(res.errorCode).toBe('ETM-14');
+    expect(res.message).toContain('ETM-14');
+  });
 });
 
 

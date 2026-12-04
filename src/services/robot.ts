@@ -670,6 +670,28 @@ export const robotService = {
     }
   },
 
+  // Flow 3: Defer current tray stop (InTransit / Paused) and deliver next tray first
+  async deferCurrentStop(
+    taskId: string,
+    reason: string = 'Hoãn khay hiện tại để giao khay tiếp theo trước',
+    requestedBy: string = 'Staff KDS'
+  ): Promise<DeferCurrentStopResponse> {
+    try {
+      const response = await apiClient.post<DeferCurrentStopResponse>(
+        `/v1/tasks/${taskId}/defer-stop`,
+        { reason, requestedBy }
+      );
+      return response.data;
+    } catch (err: any) {
+      const errData = err?.response?.data;
+      return {
+        success: false,
+        errorCode: errData?.errorCode || (err?.response?.status === 409 ? 'CONFLICT' : undefined),
+        message: errData?.message || err?.message || 'Không thể hoãn khay hiện tại để giao khay tiếp theo trước.',
+      };
+    }
+  },
+
   // Technician Maintenance Mode (LOTO — Personal Staff PIN)
   async getMaintenanceStatus(robotId: string): Promise<MaintenanceStatusResponse | null> {
     try {
@@ -831,6 +853,23 @@ export interface ConfirmNextTableResponse {
   robotId?: string | null;
   nextTaskId?: string | null;
   nextCommandId?: string | null;
+}
+
+export interface DeferCurrentStopResponse {
+  success: boolean;
+  message: string;
+  errorCode?: string;
+  deferredTaskId?: string | null;
+  deferredTableNo?: string | null;
+  deferredCargoLevel?: number | null;
+  newPriority?: number | null;
+  activeTaskId?: string | null;
+  activeStationId?: string | null;
+  activeStationName?: string | null;
+  activeTableNo?: string | null;
+  activeCargoLevel?: number | null;
+  activeCommandId?: string | null;
+  robotId?: string | null;
 }
 
 export interface TransferStatusDto {

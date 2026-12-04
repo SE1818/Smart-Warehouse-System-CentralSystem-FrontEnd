@@ -32,6 +32,7 @@ import {
   ChevronRight,
   Menu,
   RefreshCw,
+  SkipForward,
 } from "lucide-react";
 import type { Station } from "@/types/robot";
 import {
@@ -2494,6 +2495,7 @@ export const StaffKdsPage: React.FC = () => {
 
   // Flow 3: UC-08 Obstacle Avoidance Pause / Resume
   const [isTaskPaused, setIsTaskPaused] = useState<boolean>(false);
+  const [isDeferringStop, setIsDeferringStop] = useState<boolean>(false);
   const handleTogglePauseTask = async () => {
     if (!activeSequence) return;
     const currentLeg = activeSequence.legs[activeSequence.currentLegIndex];
@@ -2527,6 +2529,115 @@ export const StaffKdsPage: React.FC = () => {
           "Lỗi khi gửi lệnh dừng/tiếp tục.",
         "info",
       );
+    }
+  };
+
+  // Flow 3: Defer Current Tray Stop (InTransit / Paused) & Deliver Next Tray First
+  const handleDeferCurrentStop = async () => {
+    if (
+      !activeSequence ||
+      activeSequence.status !== "in_progress" ||
+      missionPhase !== "moving" ||
+      activeSequence.currentLegIndex >= activeSequence.legs.length - 1
+    ) {
+      return;
+    }
+
+    const currentLeg = activeSequence.legs[activeSequence.currentLegIndex];
+    const nextLeg = activeSequence.legs[activeSequence.currentLegIndex + 1];
+    if (!currentLeg || !nextLeg) return;
+
+    setIsDeferringStop(true);
+    try {
+      const reason = isTaskPaused
+        ? "Tạm dừng bàn hiện tại để giao khay tiếp theo trước"
+        : "Hoãn khay hiện tại để giao khay tiếp theo trước";
+      const res = await robotService.deferCurrentStop(
+        currentLeg.taskId,
+        reason,
+        "Nhân viên KDS",
+      );
+
+      if (!res.success) {
+        if ((res.errorCode || "").toUpperCase() === "ETM-14") {
+          setMissionPhase("arrived");
+          showToast(
+            res.message ||
+              "Robot đã tới trạm bàn hiện tại (ETM-14), không thể hoãn tự động.",
+            "info",
+          );
+          return;
+        }
+        showToast(
+          res.message || "Không thể chuyển sang giao khay tiếp theo trước.",
+          "info",
+        );
+        return;
+      }
+
+      setActiveSequence((prev) => {
+        if (!prev || prev.status !== "in_progress") return prev;
+        const idx = prev.currentLegIndex;
+        if (idx >= prev.legs.length - 1) return prev;
+
+        const before = prev.legs.slice(0, idx);
+        const current = { ...prev.legs[idx], status: "pending" as const };
+        const after = prev.legs.slice(idx + 1).map((leg, offset) => ({
+          ...leg,
+          status: (offset === 0 ? "delivering" : leg.status) as
+            | "pending"
+            | "delivering"
+            | "completed",
+        }));
+
+        return {
+          ...prev,
+          legs: [...before, ...after, current],
+        };
+      });
+
+      setIsTaskPaused(false);
+      setMissionPhase("moving");
+
+      const promotedTaskId = res.activeTaskId || nextLeg.taskId;
+      setRecentSqliteTasks((prev) =>
+        prev.map((rt) => {
+          const rtKey = normalizeTaskKey(rt.taskId);
+          if (rtKey === normalizeTaskKey(currentLeg.taskId)) {
+            return { ...rt, status: "assigned" };
+          }
+          if (rtKey === normalizeTaskKey(promotedTaskId)) {
+            return { ...rt, status: "in_transit" };
+          }
+          return rt;
+        }),
+      );
+
+      setRobots((prev) =>
+        prev.map((r) =>
+          r.code === activeSequence.robotCode
+            ? {
+                ...r,
+                status: "Delivering",
+                currentZone: `Ưu tiên giao Khay ${nextLeg.cargoLevel} (${nextLeg.tableNo}) trước`,
+              }
+            : r,
+        ),
+      );
+
+      showToast(
+        `Đã hoãn Khay ${currentLeg.cargoLevel} (${currentLeg.tableNo}) — Robot đang ưu tiên giao Khay ${nextLeg.cargoLevel} (${nextLeg.tableNo}) trước!`,
+        "success",
+      );
+    } catch (err: any) {
+      showToast(
+        err?.response?.data?.message ||
+          err?.message ||
+          "Lỗi khi hoãn khay hiện tại.",
+        "info",
+      );
+    } finally {
+      setIsDeferringStop(false);
     }
   };
 
@@ -4150,69 +4261,78 @@ export const StaffKdsPage: React.FC = () => {
                   })()}
 
                   {/* Tray Guidance Banner */}
-                  <div
-                    className={`p-3 rounded-xl border flex items-start gap-3 transition-all ${
-                      activeSequence.currentLegIndex === 0
-                        ? "bg-amber-500/15 border-amber-400/40 text-amber-200"
-                        : "bg-indigo-500/15 border-indigo-400/40 text-indigo-200"
-                    }`}
-                  >
-                    <div
-                      className={`p-2 rounded-lg shrink-0 mt-0.5 ${
-                        activeSequence.currentLegIndex === 0
-                          ? "bg-amber-500/30 text-amber-300"
-                          : "bg-indigo-500/30 text-indigo-300"
-                      }`}
-                    >
-                      <Layers className="w-4 h-4" />
-                    </div>
-                    <div className="flex-1 space-y-1">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-black tracking-wider uppercase">
-                          {activeSequence.legs.length === 1
-                            ? `GIAO MÓN TỚI BÀN ${activeSequence.legs[0]?.tableNo}`
-                            : `CHẶNG ${activeSequence.currentLegIndex + 1}: GIAO MÓN BÀN ${activeSequence.legs[activeSequence.currentLegIndex]?.tableNo}`}
-                        </span>
-                        <span className="text-xs font-mono px-2 py-0.5 rounded-md bg-white/10 font-bold">
-                          Chặng {activeSequence.currentLegIndex + 1}/{activeSequence.legs.length}
-                        </span>
-                      </div>
-                      <div className="text-xs font-bold text-white flex items-center gap-1.5 flex-wrap">
-                        <span>Khay phục vụ:</span>
-                        <span
-                          className={`px-2 py-0.5 rounded-md font-mono font-black text-xs ${
-                            (activeSequence.legs[activeSequence.currentLegIndex]?.cargoLevel ?? 1) === 1
-                              ? "bg-amber-400 text-slate-950 shadow-xs"
-                              : "bg-indigo-400 text-slate-950 shadow-xs"
+                  {(() => {
+                    const curLeg = activeSequence.legs[activeSequence.currentLegIndex];
+                    const nextLeg = activeSequence.legs[activeSequence.currentLegIndex + 1];
+                    const curCargoLevel = curLeg?.cargoLevel ?? 1;
+                    const hasRemainingStop =
+                      activeSequence.currentLegIndex < activeSequence.legs.length - 1;
+                    return (
+                      <div
+                        className={`p-3 rounded-xl border flex items-start gap-3 transition-all ${
+                          curCargoLevel === 1
+                            ? "bg-amber-500/15 border-amber-400/40 text-amber-200"
+                            : "bg-indigo-500/15 border-indigo-400/40 text-indigo-200"
+                        }`}
+                      >
+                        <div
+                          className={`p-2 rounded-lg shrink-0 mt-0.5 ${
+                            curCargoLevel === 1
+                              ? "bg-amber-500/30 text-amber-300"
+                              : "bg-indigo-500/30 text-indigo-300"
                           }`}
                         >
-                          KHAY {activeSequence.legs[activeSequence.currentLegIndex]?.cargoLevel ?? 1} ({(activeSequence.legs[activeSequence.currentLegIndex]?.cargoLevel ?? 1) === 1 ? "TẦNG DƯỚI" : "TẦNG TRÊN"})
-                        </span>
+                          <Layers className="w-4 h-4" />
+                        </div>
+                        <div className="flex-1 space-y-1">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-black tracking-wider uppercase">
+                              {activeSequence.legs.length === 1
+                                ? `GIAO MÓN TỚI BÀN ${activeSequence.legs[0]?.tableNo}`
+                                : `CHẶNG ${activeSequence.currentLegIndex + 1}: GIAO MÓN BÀN ${curLeg?.tableNo}`}
+                            </span>
+                            <span className="text-xs font-mono px-2 py-0.5 rounded-md bg-white/10 font-bold">
+                              Chặng {activeSequence.currentLegIndex + 1}/{activeSequence.legs.length}
+                            </span>
+                          </div>
+                          <div className="text-xs font-bold text-white flex items-center gap-1.5 flex-wrap">
+                            <span>Khay phục vụ:</span>
+                            <span
+                              className={`px-2 py-0.5 rounded-md font-mono font-black text-xs ${
+                                curCargoLevel === 1
+                                  ? "bg-amber-400 text-slate-950 shadow-xs"
+                                  : "bg-indigo-400 text-slate-950 shadow-xs"
+                              }`}
+                            >
+                              KHAY {curCargoLevel} ({curCargoLevel === 1 ? "TẦNG DƯỚI" : "TẦNG TRÊN"})
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-300 leading-normal">
+                            {missionPhase === "moving" ? (
+                              <>
+                                Robot đang thực thi lệnh điều hướng tới trạm dừng của bàn{" "}
+                                <strong>{curLeg?.tableNo}</strong>. Khi xe cập trạm, trạng thái sẽ chuyển sang{" "}
+                                <strong>Chờ lấy món</strong> để xác nhận.
+                              </>
+                            ) : activeSequence.legs.length === 1 ? (
+                              <>
+                                Robot đã dừng tại bàn <strong>{activeSequence.legs[0]?.tableNo}</strong>. Sau khi lấy món xong, bấm nút xác nhận bên dưới để xe tự động quay về trạm bếp.
+                              </>
+                            ) : hasRemainingStop && nextLeg ? (
+                              <>
+                                Robot đã dừng tại bàn <strong>{curLeg?.tableNo}</strong>. Sau khi lấy món ở Khay {curCargoLevel}, bấm xác nhận để xe đi tiếp tới bàn{" "}
+                                <strong>{nextLeg.tableNo}</strong> (Khay {nextLeg.cargoLevel}).
+                              </>
+                            ) : (
+                              <>
+                                Chặng trước đã giao xong. Sau khi bàn <strong>{curLeg?.tableNo}</strong> nhận Khay {curCargoLevel}, bấm xác nhận để robot quay về trạm bếp.
+                              </>
+                            )}
+                          </p>
+                        </div>
                       </div>
-                      <p className="text-xs text-slate-300 leading-normal">
-                        {missionPhase === "moving" ? (
-                          <>
-                            Robot đang thực thi lệnh điều hướng tới trạm dừng của bàn{" "}
-                            <strong>{activeSequence.legs[activeSequence.currentLegIndex]?.tableNo}</strong>. Khi xe cập trạm, trạng thái sẽ chuyển sang{" "}
-                            <strong>Chờ lấy món</strong> để xác nhận.
-                          </>
-                        ) : activeSequence.legs.length === 1 ? (
-                          <>
-                            Robot đã dừng tại bàn <strong>{activeSequence.legs[0]?.tableNo}</strong>. Sau khi lấy món xong, bấm nút xác nhận bên dưới để xe tự động quay về trạm bếp.
-                          </>
-                        ) : activeSequence.currentLegIndex === 0 ? (
-                          <>
-                            Robot đã dừng tại bàn <strong>{activeSequence.legs[0]?.tableNo}</strong>. Sau khi lấy món ở Khay 1, bấm xác nhận để xe đi tiếp tới bàn{" "}
-                            <strong>{activeSequence.legs[1]?.tableNo}</strong>.
-                          </>
-                        ) : (
-                          <>
-                            Khay 1 đã giao xong. Sau khi bàn <strong>{activeSequence.legs[1]?.tableNo}</strong> nhận Khay 2, bấm xác nhận để robot quay về trạm bếp.
-                          </>
-                        )}
-                      </p>
-                    </div>
-                  </div>
+                    );
+                  })()}
 
                   {/* SINGLE UNIFIED CONFIRMATION BUTTON */}
                   <div className="pt-1">
@@ -4253,33 +4373,60 @@ export const StaffKdsPage: React.FC = () => {
                   </div>
 
                   {/* Operational Override & Obstacle Control */}
-                  <div className="pt-2 border-t border-white/10 flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={handleTogglePauseTask}
-                      className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                        isTaskPaused
-                          ? "bg-amber-500/20 text-amber-300 border-amber-400/50 hover:bg-amber-500/30"
-                          : "bg-slate-800/90 text-slate-300 border-white/10 hover:bg-slate-700"
-                      }`}
-                    >
-                      <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
-                      <span>
-                        {isTaskPaused
-                          ? "Tiếp Tục Di Chuyển"
-                          : "Tạm Dừng Tránh Vật Cản"}
-                      </span>
-                    </button>
+                  <div className="pt-2 border-t border-white/10 space-y-2">
+                    {missionPhase === "moving" &&
+                      activeSequence.currentLegIndex < activeSequence.legs.length - 1 &&
+                      (() => {
+                        const curLeg = activeSequence.legs[activeSequence.currentLegIndex];
+                        const nextLeg = activeSequence.legs[activeSequence.currentLegIndex + 1];
+                        return (
+                          <button
+                            type="button"
+                            disabled={isDeferringStop}
+                            onClick={handleDeferCurrentStop}
+                            className="w-full py-2.5 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center justify-center gap-2 bg-[#082f49] border-[#06b6d4] text-[#67e8f9] hover:bg-cyan-950/90 active:scale-98 disabled:opacity-60 disabled:cursor-not-allowed"
+                            title={`Hoãn Khay ${curLeg?.cargoLevel ?? 1} (${curLeg?.tableNo}) xuống sau để giao Khay ${nextLeg?.cargoLevel ?? 2} (${nextLeg?.tableNo}) trước`}
+                          >
+                            {isDeferringStop ? (
+                              <RotateCcw className="w-3.5 h-3.5 animate-spin text-[#67e8f9]" />
+                            ) : (
+                              <SkipForward className="w-3.5 h-3.5 text-[#67e8f9]" />
+                            )}
+                            <span>
+                              Hoãn Khay {curLeg?.cargoLevel ?? 1} • Giao Khay {nextLeg?.cargoLevel ?? 2} Trước ({nextLeg?.tableNo})
+                            </span>
+                          </button>
+                        );
+                      })()}
 
-                    <button
-                      type="button"
-                      onClick={handleOpenAbortModal}
-                      className="py-2 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center justify-center gap-1.5 bg-rose-500/20 text-rose-300 border-rose-400/40 hover:bg-rose-500/30 active:scale-95"
-                      title="Dừng khẩn cấp và hủy nhiệm vụ điều phối hiện tại"
-                    >
-                      <XCircle className="w-3.5 h-3.5 text-rose-400" />
-                      <span>Hủy Lệnh / Dừng Xe</span>
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleTogglePauseTask}
+                        className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                          isTaskPaused
+                            ? "bg-amber-500/20 text-amber-300 border-amber-400/50 hover:bg-amber-500/30"
+                            : "bg-slate-800/90 text-slate-300 border-white/10 hover:bg-slate-700"
+                        }`}
+                      >
+                        <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
+                        <span>
+                          {isTaskPaused
+                            ? "Tiếp Tục Di Chuyển"
+                            : "Tạm Dừng Tránh Vật Cản"}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleOpenAbortModal}
+                        className="py-2 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center justify-center gap-1.5 bg-rose-500/20 text-rose-300 border-rose-400/40 hover:bg-rose-500/30 active:scale-95"
+                        title="Dừng khẩn cấp và hủy nhiệm vụ điều phối hiện tại"
+                      >
+                        <XCircle className="w-3.5 h-3.5 text-rose-400" />
+                        <span>Hủy Lệnh / Dừng Xe</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               ) : (
