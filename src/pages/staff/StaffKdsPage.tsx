@@ -238,33 +238,11 @@ export const StaffKdsPage: React.FC = () => {
     });
   };
 
-  // 2-Tray Setup: Khay 1 (tầng dưới) & Khay 2 (tầng trên) with independent active toggles & Multi-Table support
+  // 2-Tray Setup: Khay 1 (tầng dưới) & Khay 2 (tầng trên) with independent active toggles (1 Tray = 1 Table = 1 Order)
   const [isTray1Active, setIsTray1Active] = useState<boolean>(true);
   const [isTray2Active, setIsTray2Active] = useState<boolean>(false);
-  const [tray1Tables, setTray1Tables] = useState<string[]>([]);
-  const [tray2Tables, setTray2Tables] = useState<string[]>([]);
-  const tray1Table = tray1Tables.join(", ");
-  const tray2Table = tray2Tables.join(", ");
-  const setTray1Table = (tbl: string) => {
-    setTray1Tables(tbl ? [tbl] : []);
-  };
-  const setTray2Table = (tbl: string) => {
-    setTray2Tables(tbl ? [tbl] : []);
-  };
-  const addTableToTray1 = (tbl: string) => {
-    if (!tbl) return;
-    setTray1Tables((prev) => (prev.includes(tbl) ? prev : [...prev, tbl]));
-  };
-  const removeTableFromTray1 = (tbl: string) => {
-    setTray1Tables((prev) => prev.filter((t) => t !== tbl));
-  };
-  const addTableToTray2 = (tbl: string) => {
-    if (!tbl) return;
-    setTray2Tables((prev) => (prev.includes(tbl) ? prev : [...prev, tbl]));
-  };
-  const removeTableFromTray2 = (tbl: string) => {
-    setTray2Tables((prev) => prev.filter((t) => t !== tbl));
-  };
+  const [tray1Table, setTray1Table] = useState<string>("");
+  const [tray2Table, setTray2Table] = useState<string>("");
   const [tray1OrderId, setTray1OrderId] = useState<string>("");
   const [tray2OrderId, setTray2OrderId] = useState<string>("");
   // Active focused tray target when clicking tables on map/grid: 'tray1' | 'tray2'
@@ -504,7 +482,6 @@ export const StaffKdsPage: React.FC = () => {
   // Abort / Cancel Mission Modal State
   const [isAbortConfirmModalOpen, setIsAbortConfirmModalOpen] = useState<boolean>(false);
   const [isAborting, setIsAborting] = useState<boolean>(false);
-  const [clearTrayConfirm, setClearTrayConfirm] = useState<1 | 2 | null>(null);
 
   // Task Progress Detail Modal State
   const [selectedTaskDetail, setSelectedTaskDetail] = useState<{
@@ -1425,32 +1402,28 @@ export const StaffKdsPage: React.FC = () => {
     }
 
     if (activeTrayTarget === "tray1" || (!isTray2Active && isTray1Active)) {
-      setTray1Tables((prev) => {
-        if (prev.includes(tableName)) {
-          showToast(`Đã bỏ ${tableName} khỏi Khay 1 (Tầng Dưới).`, "info");
-          return prev.filter((t) => t !== tableName);
-        } else {
-          showToast(`Đã thêm ${tableName} vào Khay 1 (Tầng Dưới). Khay 1 hiện có ${prev.length + 1} bàn.`, "info");
-          return [...prev, tableName];
-        }
-      });
+      if (tray1Table === tableName) {
+        setTray1Table("");
+        showToast(`Đã bỏ ${tableName} khỏi Khay 1 (Tầng Dưới).`, "info");
+      } else {
+        setTray1Table(tableName);
+        showToast(`Đã chọn ${tableName} cho Khay 1 (Tầng Dưới).`, "info");
+      }
       setIsTray1Active(true);
       if (!tray1OrderId && matched?.currentOrders?.[0]) {
         setTray1OrderId(matched.currentOrders[0]);
       }
-      if (isTray2Active && tray2Tables.length === 0) {
+      if (isTray2Active && !tray2Table) {
         setActiveTrayTarget("tray2");
       }
     } else {
-      setTray2Tables((prev) => {
-        if (prev.includes(tableName)) {
-          showToast(`Đã bỏ ${tableName} khỏi Khay 2 (Tầng Trên).`, "info");
-          return prev.filter((t) => t !== tableName);
-        } else {
-          showToast(`Đã thêm ${tableName} vào Khay 2 (Tầng Trên). Khay 2 hiện có ${prev.length + 1} bàn.`, "info");
-          return [...prev, tableName];
-        }
-      });
+      if (tray2Table === tableName) {
+        setTray2Table("");
+        showToast(`Đã bỏ ${tableName} khỏi Khay 2 (Tầng Trên).`, "info");
+      } else {
+        setTray2Table(tableName);
+        showToast(`Đã chọn ${tableName} cho Khay 2 (Tầng Trên).`, "info");
+      }
       setIsTray2Active(true);
       if (!tray2OrderId && matched?.currentOrders?.[0]) {
         setTray2OrderId(matched.currentOrders[0]);
@@ -1657,7 +1630,7 @@ export const StaffKdsPage: React.FC = () => {
       setTray1OrderId(order.orderNumber);
       setIsTray1Active(true);
       if (order.tableNo) {
-        addTableToTray1(order.tableNo);
+        setTray1Table(order.tableNo);
         setSelectedTableId(order.tableNo.replace(/^Bàn\s*/i, ""));
       }
       showToast(`Đã nạp đơn ${order.orderNumber} vào Khay 1.`);
@@ -1665,26 +1638,26 @@ export const StaffKdsPage: React.FC = () => {
       setTray2OrderId(order.orderNumber);
       setIsTray2Active(true);
       if (order.tableNo) {
-        addTableToTray2(order.tableNo);
+        setTray2Table(order.tableNo);
         setSelectedTableId(order.tableNo.replace(/^Bàn\s*/i, ""));
       }
       showToast(`Đã nạp đơn ${order.orderNumber} vào Khay 2.`);
     }
   };
 
-  // Unified Smart Dispatch Action: Automatically adapts to 1 or 2 active trays & multiple destination tables
+  // Unified Smart Dispatch Action: Automatically adapts to 1 or 2 active trays (1 Tray = 1 Table = 1 Order)
   const handleSmartDispatch = async () => {
     if (!isTray1Active && !isTray2Active) {
       showToast("Vui lòng bật ít nhất một khay (Khay 1 hoặc Khay 2) để giao món!", "info");
       return;
     }
 
-    if (isTray1Active && tray1Tables.length === 0) {
-      showToast("Vui lòng chọn ít nhất một bàn đích cho Khay 1 (Tầng Dưới)!", "info");
+    if (isTray1Active && !tray1Table) {
+      showToast("Vui lòng chọn bàn đích cho Khay 1 (Tầng Dưới)!", "info");
       return;
     }
-    if (isTray2Active && tray2Tables.length === 0) {
-      showToast("Vui lòng chọn ít nhất một bàn đích cho Khay 2 (Tầng Trên)!", "info");
+    if (isTray2Active && !tray2Table) {
+      showToast("Vui lòng chọn bàn đích cho Khay 2 (Tầng Trên)!", "info");
       return;
     }
     if (!effectiveRobot) {
@@ -1700,36 +1673,30 @@ export const StaffKdsPage: React.FC = () => {
       });
       const seqCode = `SEQ-${Date.now().toString().slice(-4)}`;
 
-      // Build active tray assignments
+      // Build active tray assignments (1 tray = 1 table = 1 order)
       const trayAssignments: CargoTrayAssignmentDto[] = [];
       let priorityCounter = 1;
 
-      if (isTray1Active) {
-        for (let i = 0; i < tray1Tables.length; i++) {
-          const tbl = tray1Tables[i];
-          const matched = tables.find((t) => matchesTableIdentifier(t, tbl));
-          trayAssignments.push({
-            cargoLevel: 1,
-            toStationId: matched?.stationId || undefined,
-            destinationTableNo: tbl,
-            orderReference: tray1OrderId ? `${tray1OrderId}${tray1Tables.length > 1 ? `-${i + 1}` : ""}` : `ORD-K1-${priorityCounter}`,
-            priority: priorityCounter++,
-          });
-        }
+      if (isTray1Active && tray1Table) {
+        const matched = tables.find((t) => matchesTableIdentifier(t, tray1Table));
+        trayAssignments.push({
+          cargoLevel: 1,
+          toStationId: matched?.stationId || undefined,
+          destinationTableNo: tray1Table,
+          orderReference: tray1OrderId || `ORD-K1-${priorityCounter}`,
+          priority: priorityCounter++,
+        });
       }
 
-      if (isTray2Active) {
-        for (let i = 0; i < tray2Tables.length; i++) {
-          const tbl = tray2Tables[i];
-          const matched = tables.find((t) => matchesTableIdentifier(t, tbl));
-          trayAssignments.push({
-            cargoLevel: 2,
-            toStationId: matched?.stationId || undefined,
-            destinationTableNo: tbl,
-            orderReference: tray2OrderId ? `${tray2OrderId}${tray2Tables.length > 1 ? `-${i + 1}` : ""}` : `ORD-K2-${priorityCounter}`,
-            priority: priorityCounter++,
-          });
-        }
+      if (isTray2Active && tray2Table) {
+        const matched = tables.find((t) => matchesTableIdentifier(t, tray2Table));
+        trayAssignments.push({
+          cargoLevel: 2,
+          toStationId: matched?.stationId || undefined,
+          destinationTableNo: tray2Table,
+          orderReference: tray2OrderId || `ORD-K2-${priorityCounter}`,
+          priority: priorityCounter++,
+        });
       }
 
       // 1. Call Backend API /v1/tasks/sequence/start
@@ -1987,7 +1954,7 @@ export const StaffKdsPage: React.FC = () => {
     const excludedTables = new Set<string>(
       activeSequence
         ? activeSequence.legs.map((l) => l.tableNo).filter(Boolean)
-        : [...tray1Tables, ...tray2Tables].filter(Boolean),
+        : [tray1Table, tray2Table].filter(Boolean),
     );
     const defaultTarget = tables.find(
       (t) =>
@@ -2114,19 +2081,11 @@ export const StaffKdsPage: React.FC = () => {
         return { ...prev, legs: updatedLegs };
       });
 
-      // Synchronize Dispatch Console multi-table tray array without wiping sibling tables
+      // Synchronize Dispatch Console tray table without wiping sibling tray
       if (rerouteLegIndex === 0) {
-        setTray1Tables((prev) =>
-          prev.includes(oldTableNo)
-            ? prev.map((t) => (t === oldTableNo ? rerouteNewTable : t))
-            : [rerouteNewTable],
-        );
+        setTray1Table(rerouteNewTable);
       } else if (rerouteLegIndex === 1) {
-        setTray2Tables((prev) =>
-          prev.includes(oldTableNo)
-            ? prev.map((t) => (t === oldTableNo ? rerouteNewTable : t))
-            : [rerouteNewTable],
-        );
+        setTray2Table(rerouteNewTable);
       }
 
       setRecentSqliteTasks((prev) =>
@@ -3456,7 +3415,7 @@ export const StaffKdsPage: React.FC = () => {
                   }`}
                 >
                   <span className="w-4 h-4 rounded-full bg-blue-500 text-white text-[11px] flex items-center justify-center font-mono font-bold">1</span>
-                  <span>Khay 1: <strong className="font-mono">{tray1Tables.length === 0 ? "Chưa chọn" : tray1Tables.length === 1 ? tray1Tables[0] : `${tray1Tables.length} bàn (${tray1Tables.join(", ")})`}</strong></span>
+                  <span>Khay 1: <strong className="font-mono">{tray1Table || "Chưa chọn"}</strong></span>
                 </button>
                 {isTray2Active && (
                   <button
@@ -3469,7 +3428,7 @@ export const StaffKdsPage: React.FC = () => {
                     }`}
                   >
                     <span className="w-4 h-4 rounded-full bg-indigo-500 text-white text-[11px] flex items-center justify-center font-mono font-bold">2</span>
-                    <span>Khay 2: <strong className="font-mono">{tray2Tables.length === 0 ? "Chưa chọn" : tray2Tables.length === 1 ? tray2Tables[0] : `${tray2Tables.length} bàn (${tray2Tables.join(", ")})`}</strong></span>
+                    <span>Khay 2: <strong className="font-mono">{tray2Table || "Chưa chọn"}</strong></span>
                   </button>
                 )}
               </div>
@@ -3871,58 +3830,58 @@ export const StaffKdsPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => {
-                        if (tray1Tables.includes(currentSelectedTable.name)) {
-                          removeTableFromTray1(currentSelectedTable.name);
+                        if (tray1Table === currentSelectedTable.name) {
+                          setTray1Table("");
                           showToast(
                             `Đã bỏ ${currentSelectedTable.name} khỏi Khay 1 (Tầng Dưới)`,
                             "info",
                           );
                         } else {
-                          addTableToTray1(currentSelectedTable.name);
+                          setTray1Table(currentSelectedTable.name);
                           setIsTray1Active(true);
                           setActiveTrayTarget("tray1");
                           showToast(
-                            `Đã thêm ${currentSelectedTable.name} vào Khay 1 (Tầng Dưới)`,
+                            `Đã chọn ${currentSelectedTable.name} cho Khay 1 (Tầng Dưới)`,
                             "info",
                           );
                         }
                       }}
                       className={`px-2 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer whitespace-nowrap ${
-                        isTray1Active && tray1Tables.includes(currentSelectedTable.name)
+                        isTray1Active && tray1Table === currentSelectedTable.name
                           ? "bg-blue-600 text-white border-blue-600 shadow-2xs"
                           : "bg-white text-blue-700 border-blue-200 hover:bg-blue-50"
                       }`}
-                      title="Thêm/bỏ bàn này vào Khay 1 (Tầng Dưới)"
+                      title="Chọn/bỏ bàn này cho Khay 1 (Tầng Dưới)"
                     >
-                      {isTray1Active && tray1Tables.includes(currentSelectedTable.name) ? "Đã chọn Khay 1" : "+ Khay 1"}
+                      {isTray1Active && tray1Table === currentSelectedTable.name ? "Đã chọn Khay 1" : "+ Khay 1"}
                     </button>
                     <button
                       type="button"
                       onClick={() => {
-                        if (tray2Tables.includes(currentSelectedTable.name)) {
-                          removeTableFromTray2(currentSelectedTable.name);
+                        if (tray2Table === currentSelectedTable.name) {
+                          setTray2Table("");
                           showToast(
                             `Đã bỏ ${currentSelectedTable.name} khỏi Khay 2 (Tầng Trên)`,
                             "info",
                           );
                         } else {
-                          addTableToTray2(currentSelectedTable.name);
+                          setTray2Table(currentSelectedTable.name);
                           setIsTray2Active(true);
                           setActiveTrayTarget("tray2");
                           showToast(
-                            `Đã thêm ${currentSelectedTable.name} vào Khay 2 (Tầng Trên)`,
+                            `Đã chọn ${currentSelectedTable.name} cho Khay 2 (Tầng Trên)`,
                             "info",
                           );
                         }
                       }}
                       className={`px-2 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer whitespace-nowrap ${
-                        isTray2Active && tray2Tables.includes(currentSelectedTable.name)
+                        isTray2Active && tray2Table === currentSelectedTable.name
                           ? "bg-indigo-600 text-white border-indigo-600 shadow-2xs"
                           : "bg-white text-indigo-700 border-indigo-200 hover:bg-indigo-50"
                       }`}
-                      title="Thêm/bỏ bàn này vào Khay 2 (Tầng Trên)"
+                      title="Chọn/bỏ bàn này cho Khay 2 (Tầng Trên)"
                     >
-                      {isTray2Active && tray2Tables.includes(currentSelectedTable.name) ? "Đã chọn Khay 2" : "+ Khay 2"}
+                      {isTray2Active && tray2Table === currentSelectedTable.name ? "Đã chọn Khay 2" : "+ Khay 2"}
                     </button>
                   </>
                 )}
@@ -4535,57 +4494,34 @@ export const StaffKdsPage: React.FC = () => {
                     <div>
                       <div className="flex items-center justify-between mb-1">
                         <label className="text-xs font-bold text-slate-700">
-                          Bàn Đích Đến (Khay 1) {tray1Tables.length > 0 ? `• ${tray1Tables.length} bàn` : ""}
+                          Bàn Đích Đến (Khay 1)
                         </label>
-                        {tray1Tables.length > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => setClearTrayConfirm(1)}
-                            className="text-xs text-red-500 hover:text-red-700 font-bold cursor-pointer"
-                          >
-                            Xóa hết
-                          </button>
+                        {tray1Table && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-blue-200 text-blue-600 text-xs font-bold">
+                            <span>{tray1Table}</span>
+                            <button
+                              type="button"
+                              onClick={() => setTray1Table("")}
+                              className="hover:bg-blue-50 rounded-full p-0.5 cursor-pointer"
+                              title={`Bỏ ${tray1Table} khỏi Khay 1`}
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </span>
                         )}
                       </div>
 
-                      {/* Selected Tables Tag List */}
-                      {tray1Tables.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-1.5 mb-1.5 p-1.5 bg-blue-50/70 rounded-lg border border-blue-200">
-                          {tray1Tables.map((tbl) => (
-                            <span
-                              key={tbl}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-600 text-white text-xs font-mono font-bold shadow-2xs"
-                            >
-                              <span>{tbl}</span>
-                              <button
-                                type="button"
-                                onClick={() => removeTableFromTray1(tbl)}
-                                className="hover:bg-blue-700 rounded-full p-0.5 cursor-pointer"
-                                title={`Bỏ ${tbl} khỏi Khay 1`}
-                              >
-                                <X className="w-3 h-3" />
-                              </button>
-                            </span>
-                          ))}
-                        </div>
-                      )}
-
-                      {/* Dropdown to add table */}
+                      {/* Dropdown to select single table */}
                       <select
-                        value=""
-                        onChange={(e) => {
-                          if (e.target.value) {
-                            addTableToTray1(e.target.value);
-                          }
-                        }}
+                        value={tray1Table}
+                        onChange={(e) => setTray1Table(e.target.value)}
                         className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-900 font-mono focus:ring-2 focus:ring-blue-600 focus:outline-none cursor-pointer"
                       >
-                        <option value="">+ Chọn thêm bàn vào Khay 1...</option>
+                        <option value="">-- Chọn 1 bàn cho Khay 1 --</option>
                         {tables
                           .filter((t) => Boolean(t.stationId || t.stationName))
                           .map((t) => (
                             <option key={t.id} value={t.name}>
-                              {tray1Tables.includes(t.name) ? "[Đã chọn] " : ""}
                               {t.name} {t.zone ? `[${t.zone}]` : ""} • Trạm: {t.stationName || t.stationId}
                             </option>
                           ))}
@@ -4616,8 +4552,8 @@ export const StaffKdsPage: React.FC = () => {
                                 type="button"
                                 onClick={() => {
                                   setTray1OrderId(chip);
-                                  if (order.tableNo && tray1Tables.length === 0) {
-                                    addTableToTray1(order.tableNo);
+                                  if (order.tableNo) {
+                                    setTray1Table(order.tableNo);
                                   }
                                 }}
                                 className={`px-1.5 py-0.5 rounded text-xs font-mono font-bold border cursor-pointer shrink-0 ${
@@ -4710,57 +4646,34 @@ export const StaffKdsPage: React.FC = () => {
                     <div>
                       <div className="flex items-center justify-between mb-1">
                         <label className="text-xs font-bold text-slate-700">
-                          Bàn Đích Đến (Khay 2) {tray2Tables.length > 0 ? `• ${tray2Tables.length} bàn` : ""}
+                          Bàn Đích Đến (Khay 2)
                         </label>
-                        {tray2Tables.length > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => setClearTrayConfirm(2)}
-                            className="text-xs text-red-500 hover:text-red-700 font-bold cursor-pointer"
-                          >
-                            Xóa hết
-                          </button>
+                        {tray2Table && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-indigo-200 text-indigo-600 text-xs font-bold">
+                            <span>{tray2Table}</span>
+                            <button
+                              type="button"
+                              onClick={() => setTray2Table("")}
+                              className="hover:bg-indigo-50 rounded-full p-0.5 cursor-pointer"
+                              title={`Bỏ ${tray2Table} khỏi Khay 2`}
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </span>
                         )}
                       </div>
 
-                      {/* Selected Tables Tag List */}
-                      {tray2Tables.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-1.5 mb-1.5 p-1.5 bg-indigo-50/70 rounded-lg border border-indigo-200">
-                          {tray2Tables.map((tbl) => (
-                            <span
-                              key={tbl}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-600 text-white text-xs font-mono font-bold shadow-2xs"
-                            >
-                              <span>{tbl}</span>
-                              <button
-                                type="button"
-                                onClick={() => removeTableFromTray2(tbl)}
-                                className="hover:bg-indigo-700 rounded-full p-0.5 cursor-pointer"
-                                title={`Bỏ ${tbl} khỏi Khay 2`}
-                              >
-                                <X className="w-3 h-3" />
-                              </button>
-                            </span>
-                          ))}
-                        </div>
-                      )}
-
-                      {/* Dropdown to add table */}
+                      {/* Dropdown to select single table */}
                       <select
-                        value=""
-                        onChange={(e) => {
-                          if (e.target.value) {
-                            addTableToTray2(e.target.value);
-                          }
-                        }}
+                        value={tray2Table}
+                        onChange={(e) => setTray2Table(e.target.value)}
                         className="w-full px-2.5 py-1.5 rounded-lg border border-indigo-200 bg-white text-xs font-bold text-slate-900 font-mono focus:ring-2 focus:ring-indigo-600 focus:outline-none cursor-pointer"
                       >
-                        <option value="">+ Chọn thêm bàn vào Khay 2...</option>
+                        <option value="">-- Chọn 1 bàn cho Khay 2 --</option>
                         {tables
                           .filter((t) => Boolean(t.stationId || t.stationName))
                           .map((t) => (
                             <option key={t.id} value={t.name}>
-                              {tray2Tables.includes(t.name) ? "[Đã chọn] " : ""}
                               {t.name} {t.zone ? `[${t.zone}]` : ""} • Trạm: {t.stationName || t.stationId}
                             </option>
                           ))}
@@ -4791,8 +4704,8 @@ export const StaffKdsPage: React.FC = () => {
                                 type="button"
                                 onClick={() => {
                                   setTray2OrderId(chip);
-                                  if (order.tableNo && tray2Tables.length === 0) {
-                                    addTableToTray2(order.tableNo);
+                                  if (order.tableNo) {
+                                    setTray2Table(order.tableNo);
                                   }
                                 }}
                                 className={`px-1.5 py-0.5 rounded text-xs font-mono font-bold border cursor-pointer shrink-0 ${
@@ -4825,41 +4738,39 @@ export const StaffKdsPage: React.FC = () => {
                       {!isTray1Active && !isTray2Active
                         ? "Chưa chọn khay giao món:"
                         : (() => {
-                            const total = (isTray1Active ? tray1Tables.length : 0) + (isTray2Active ? tray2Tables.length : 0);
+                            const total = (isTray1Active && tray1Table ? 1 : 0) + (isTray2Active && tray2Table ? 1 : 0);
                             if (total === 0) return "Chưa chọn bàn giao món:";
                             if (total === 1) return "Lộ trình giao 1 bàn:";
-                            return `Lộ trình chuỗi ${total} chặng dừng liên tiếp:`;
+                            return "Lộ trình giao 2 khay (2 chặng):";
                           })()}
                     </span>
                   </span>
                   <div className="flex items-center gap-1 font-mono text-xs text-slate-800 font-bold bg-white px-2 py-1 rounded border border-slate-200 shadow-2xs overflow-x-auto">
                     <span className="text-emerald-700">Bếp</span>
-                    {isTray1Active &&
-                      tray1Tables.map((tbl, idx) => {
-                        const matched = tables.find((t) => t.name.toLowerCase() === tbl.toLowerCase());
-                        const stLabel = matched?.stationName ? ` [Trạm: ${matched.stationName}]` : "";
-                        return (
-                          <React.Fragment key={`k1-${tbl}-${idx}`}>
-                            <ArrowRight className="w-3 h-3 text-slate-400 shrink-0" />
-                            <span className="text-blue-700 font-extrabold whitespace-nowrap">
-                              {tbl}{stLabel} (Khay 1)
-                            </span>
-                          </React.Fragment>
-                        );
-                      })}
-                    {isTray2Active &&
-                      tray2Tables.map((tbl, idx) => {
-                        const matched = tables.find((t) => t.name.toLowerCase() === tbl.toLowerCase());
-                        const stLabel = matched?.stationName ? ` [Trạm: ${matched.stationName}]` : "";
-                        return (
-                          <React.Fragment key={`k2-${tbl}-${idx}`}>
-                            <ArrowRight className="w-3 h-3 text-slate-400 shrink-0" />
-                            <span className="text-indigo-700 font-extrabold whitespace-nowrap">
-                              {tbl}{stLabel} (Khay 2)
-                            </span>
-                          </React.Fragment>
-                        );
-                      })}
+                    {isTray1Active && tray1Table && (() => {
+                      const matched = tables.find((t) => t.name.toLowerCase() === tray1Table.toLowerCase());
+                      const stLabel = matched?.stationName ? ` [Trạm: ${matched.stationName}]` : "";
+                      return (
+                        <>
+                          <ArrowRight className="w-3 h-3 text-slate-400 shrink-0" />
+                          <span className="text-blue-700 font-extrabold whitespace-nowrap">
+                            {tray1Table}{stLabel} (Khay 1)
+                          </span>
+                        </>
+                      );
+                    })()}
+                    {isTray2Active && tray2Table && (() => {
+                      const matched = tables.find((t) => t.name.toLowerCase() === tray2Table.toLowerCase());
+                      const stLabel = matched?.stationName ? ` [Trạm: ${matched.stationName}]` : "";
+                      return (
+                        <>
+                          <ArrowRight className="w-3 h-3 text-slate-400 shrink-0" />
+                          <span className="text-indigo-700 font-extrabold whitespace-nowrap">
+                            {tray2Table}{stLabel} (Khay 2)
+                          </span>
+                        </>
+                      );
+                    })()}
                     <ArrowRight className="w-3 h-3 text-slate-400 shrink-0" />
                     <span className="text-slate-500">Về Bếp</span>
                   </div>
@@ -5009,8 +4920,8 @@ export const StaffKdsPage: React.FC = () => {
                 isDispatching ||
                 !effectiveRobot ||
                 (!isTray1Active && !isTray2Active) ||
-                (isTray1Active && tray1Tables.length === 0) ||
-                (isTray2Active && tray2Tables.length === 0)
+                (isTray1Active && !tray1Table) ||
+                (isTray2Active && !tray2Table)
               }
               onClick={handleSmartDispatch}
               className={`w-full py-2.5 px-3.5 min-h-[40px] rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition-all active:scale-[0.98] ${
@@ -5018,8 +4929,8 @@ export const StaffKdsPage: React.FC = () => {
                   ? "bg-blue-400 text-white cursor-not-allowed"
                   : !effectiveRobot ||
                       (!isTray1Active && !isTray2Active) ||
-                      (isTray1Active && tray1Tables.length === 0) ||
-                      (isTray2Active && tray2Tables.length === 0)
+                      (isTray1Active && !tray1Table) ||
+                      (isTray2Active && !tray2Table)
                     ? "bg-slate-200 text-slate-400 border border-slate-300 shadow-none cursor-not-allowed opacity-75"
                     : "bg-gradient-to-r from-blue-600 via-indigo-600 to-cyan-500 hover:from-blue-700 hover:to-cyan-600 text-white shadow-lg shadow-blue-500/25 cursor-pointer"
               }`}
@@ -5039,12 +4950,12 @@ export const StaffKdsPage: React.FC = () => {
                   <AlertTriangle className="w-4 h-4 text-slate-400" />
                   <span>VUI LÒNG BẬT ÍT NHẤT 1 KHAY ĐỂ GIAO</span>
                 </>
-              ) : isTray1Active && tray1Tables.length === 0 ? (
+              ) : isTray1Active && !tray1Table ? (
                 <>
                   <Send className="w-4 h-4 text-slate-400" />
                   <span>VUI LÒNG CHỌN BÀN CHO KHAY 1</span>
                 </>
-              ) : isTray2Active && tray2Tables.length === 0 ? (
+              ) : isTray2Active && !tray2Table ? (
                 <>
                   <Send className="w-4 h-4 text-slate-400" />
                   <span>VUI LÒNG CHỌN BÀN CHO KHAY 2</span>
@@ -5054,10 +4965,10 @@ export const StaffKdsPage: React.FC = () => {
                   <Send className="w-4 h-4 text-white" />
                   <span>
                     PHÁT LỆNH GIAO{" "}
-                    {(isTray1Active ? tray1Tables.length : 0) + (isTray2Active ? tray2Tables.length : 0)} CHẶNG BÀN (
+                    {(isTray1Active && tray1Table ? 1 : 0) + (isTray2Active && tray2Table ? 1 : 0)} CHẶNG BÀN (
                     {[
-                      isTray1Active ? `Khay 1: ${tray1Tables.length} bàn` : null,
-                      isTray2Active ? `Khay 2: ${tray2Tables.length} bàn` : null,
+                      isTray1Active && tray1Table ? `Khay 1: ${tray1Table}` : null,
+                      isTray2Active && tray2Table ? `Khay 2: ${tray2Table}` : null,
                     ]
                       .filter(Boolean)
                       .join(" • ")}
@@ -5332,8 +5243,8 @@ export const StaffKdsPage: React.FC = () => {
             isDispatching ||
             !effectiveRobot ||
             (!isTray1Active && !isTray2Active) ||
-            (isTray1Active && tray1Tables.length === 0) ||
-            (isTray2Active && tray2Tables.length === 0)
+            (isTray1Active && !tray1Table) ||
+            (isTray2Active && !tray2Table)
           }
           onClick={handleSmartDispatch}
           className={`px-5 py-3 rounded-xl font-black text-xs shadow-md transition-all active:scale-95 shrink-0 flex items-center gap-2 min-h-[46px] ${
@@ -5341,8 +5252,8 @@ export const StaffKdsPage: React.FC = () => {
               ? "bg-blue-400 text-white cursor-not-allowed"
               : !effectiveRobot ||
                   (!isTray1Active && !isTray2Active) ||
-                  (isTray1Active && tray1Tables.length === 0) ||
-                  (isTray2Active && tray2Tables.length === 0)
+                  (isTray1Active && !tray1Table) ||
+                  (isTray2Active && !tray2Table)
                 ? "bg-slate-200 text-slate-400 border border-slate-300 cursor-not-allowed"
                 : "bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-700 hover:to-cyan-600 text-white shadow-blue-500/25 cursor-pointer"
           }`}
@@ -5357,14 +5268,14 @@ export const StaffKdsPage: React.FC = () => {
               <Send className="w-4 h-4" />
               <span>
                 XUẤT LỆNH (
-                {(isTray1Active ? tray1Tables.length : 0) + (isTray2Active ? tray2Tables.length : 0)} BÀN
+                {(isTray1Active && tray1Table ? 1 : 0) + (isTray2Active && tray2Table ? 1 : 0)} BÀN
                 )
               </span>
             </>
           )}
         </button>
       </div>
-      {/* MODAL XÁC NHẬN HỦY LỆNH ĐIỀU PHỐI / DỪNG XE & XÓA KHAY */}
+      {/* MODAL XÁC NHẬN HỦY LỆNH ĐIỀU PHỐI / DỪNG XE */}
       <DeleteConfirmModal
         theme="light"
         isOpen={Boolean(isAbortConfirmModalOpen && activeSequence)}
@@ -5404,53 +5315,6 @@ export const StaffKdsPage: React.FC = () => {
         }
         cancelLabel="Giữ Lệnh (Đóng)"
         confirmLabel="Xác Nhận Hủy & Dừng Xe"
-      />
-
-      <DeleteConfirmModal
-        theme="light"
-        isOpen={clearTrayConfirm !== null}
-        onClose={() => setClearTrayConfirm(null)}
-        onConfirm={() => {
-          if (clearTrayConfirm === 1) {
-            setTray1Tables([]);
-          } else if (clearTrayConfirm === 2) {
-            setTray2Tables([]);
-          }
-          setClearTrayConfirm(null);
-        }}
-        title={
-          clearTrayConfirm === 2
-            ? 'Xác Nhận Xóa Danh Sách Khay 2'
-            : 'Xác Nhận Xóa Danh Sách Khay 1'
-        }
-        subtitle={`Khay ${clearTrayConfirm ?? 1} • Điều phối giao món`}
-        description={
-          clearTrayConfirm === 1 ? (
-            <>
-              Bạn có chắc chắn muốn bỏ toàn bộ{' '}
-              <strong className="text-slate-900 font-extrabold">
-                {tray1Tables.length} bàn
-              </strong>{' '}
-              đã chọn khỏi Khay 1?
-            </>
-          ) : (
-            <>
-              Bạn có chắc chắn muốn bỏ toàn bộ{' '}
-              <strong className="text-slate-900 font-extrabold">
-                {tray2Tables.length} bàn
-              </strong>{' '}
-              đã chọn khỏi Khay 2?
-            </>
-          )
-        }
-        warningNote="Các đơn hàng đang chờ vẫn được giữ nguyên; bạn có thể chọn lại bàn trước khi điều phối robot."
-        chips={
-          (clearTrayConfirm === 1 ? tray1Tables : tray2Tables).map((tbl) => ({
-            label: tbl,
-            accent: true,
-          }))
-        }
-        confirmLabel="Xóa Hết Bàn"
       />
 
       {/* MODAL ĐỔI BÀN & CHUYỂN HƯỚNG GIAO MÓN (HIỂN THỊ TIẾN TRÌNH QUY TRÌNH REALTIME & XỬ LÝ THEO TÌNH HUỐNG) */}
@@ -5739,8 +5603,8 @@ export const StaffKdsPage: React.FC = () => {
                         setRerouteLegIndex(0);
                         const avail = tables.find(
                           (t) =>
-                            !tray1Tables.includes(t.name) &&
-                            !tray2Tables.includes(t.name) &&
+                            t.name !== tray1Table &&
+                            t.name !== tray2Table &&
                             t.status !== "occupied" &&
                             t.status !== "serving" &&
                             t.status !== "served" &&
@@ -5768,8 +5632,8 @@ export const StaffKdsPage: React.FC = () => {
                         setRerouteLegIndex(1);
                         const avail = tables.find(
                           (t) =>
-                            !tray2Tables.includes(t.name) &&
-                            !tray1Tables.includes(t.name) &&
+                            t.name !== tray2Table &&
+                            t.name !== tray1Table &&
                             t.status !== "occupied" &&
                             t.status !== "serving" &&
                             t.status !== "served" &&
@@ -5838,7 +5702,7 @@ export const StaffKdsPage: React.FC = () => {
                     .filter((t) => {
                       const excluded = activeSequence
                         ? activeSequence.legs.map((l) => l.tableNo)
-                        : [...tray1Tables, ...tray2Tables];
+                        : [tray1Table, tray2Table].filter(Boolean);
                       return (
                         !excluded.includes(t.name) &&
                         t.status !== "occupied" &&
