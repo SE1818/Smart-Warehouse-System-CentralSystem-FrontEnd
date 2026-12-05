@@ -478,7 +478,31 @@ export const robotService = {
     }
   },
 
-  // Confirm Next Table or Return Home
+  // WF-05 v1.2: Confirm DONE at Table via MQTT (POST /api/v1/tasks/{id}/confirm-done)
+  async confirmDone(req: ConfirmDoneRequest): Promise<ConfirmDoneResponse> {
+    try {
+      const response = await apiClient.post<ConfirmDoneResponse>(
+        `/v1/tasks/${req.deliveryId}/confirm-done`,
+        {
+          robotId: req.robotId,
+          missionId: req.missionId,
+          deliveryId: req.deliveryId,
+          tableId: req.tableId,
+          arrivalToken: req.arrivalToken,
+        }
+      );
+      return response.data;
+    } catch (err: any) {
+      console.error('[robotService] Lỗi gọi API confirm-done:', err);
+      return {
+        success: false,
+        code: err?.response?.data?.code || 'CONFIRM_DONE_FAILED',
+        message: err?.response?.data?.message || 'Không thể gửi lệnh CONFIRM_DONE tới robot.',
+      };
+    }
+  },
+
+  // Confirm Next Table or Return Home (legacy)
   async confirmNextTable(taskId: string, confirmedBy: string = 'Staff Web KDS', viaHardwareButton: boolean = false): Promise<ConfirmNextTableResponse> {
     try {
       const response = await apiClient.post<ConfirmNextTableResponse>(`/v1/tasks/${taskId}/confirm-next-table`, {
@@ -839,6 +863,23 @@ export interface ServiceSequenceResult {
     commandId?: string;
     createdAt?: string;
   }>;
+}
+
+export interface ConfirmDoneRequest {
+  robotId: string;
+  missionId: string;
+  deliveryId: string;
+  tableId: string;
+  arrivalToken: string;
+}
+
+export interface ConfirmDoneResponse {
+  success: boolean;
+  code?: string;
+  message: string;
+  deliveryId?: string;
+  missionId?: string;
+  tableId?: string;
 }
 
 export interface ConfirmNextTableResponse {

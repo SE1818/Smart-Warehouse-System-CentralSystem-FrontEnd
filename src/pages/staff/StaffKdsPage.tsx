@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import {
   UtensilsCrossed,
@@ -364,6 +364,8 @@ export const StaffKdsPage: React.FC = () => {
   // Active Multi-Table Sequence Mission (Realtime Tracking & Dual Confirmation)
   const [activeSequence, setActiveSequence] = useState<{
     sequenceId: string;
+    robotId?: string;
+    missionId?: string;
     robotCode: string;
     robotName: string;
     currentLegIndex: number; // 0 = Leg 1, 1 = Leg 2, 2 = Completed/Returning
@@ -373,10 +375,16 @@ export const StaffKdsPage: React.FC = () => {
       orderId: string;
       status: "pending" | "delivering" | "completed";
       taskId: string;
+      deliveryId?: string;
+      tableId?: string;
+      arrivalToken?: string;
     }>;
     status: "in_progress" | "completed";
     startTime: string;
   } | null>(null);
+  // WF-05 v1.2: Idempotency guards so concurrent Physical DONE + Web CONFIRM_DONE complete a leg at most once
+  const completedDeliveryKeysRef = useRef<Set<string>>(new Set());
+  const pendingConfirmDoneRef = useRef<Set<string>>(new Set());
 
   // Synchronize active sequence with localStorage so data is NEVER lost on page reload (F5)
   useEffect(() => {
@@ -892,29 +900,101 @@ export const StaffKdsPage: React.FC = () => {
       }
     };
 
-    // WF-05 v1.2: Sync Physical DONE & Web CONFIRM_DONE via RobotHardwareEvent (TABLE_DELIVERED locks DONE button)
+    // WF-05 v1.2: Sync TABLE_ARRIVED (capture arrivalToken) & TABLE_DELIVERED (Physical DONE + Web CONFIRM_DONE, single-completion idempotency)
     const handleRobotHardwareEvent = (payload: any) => {
       const eventName = String(payload?.eventName || payload?.event || "").toUpperCase();
-      if (eventName !== "TABLE_DELIVERED") return;
+      if (eventName !== "TABLE_ARRIVED" && eventName !== "TABLE_DELIVERED") return;
       let parsedBody: any = {};
       try {
         if (typeof payload?.payload === "string") parsedBody = JSON.parse(payload.payload);
       } catch {
         // ignore
       }
+      const missionId = String(parsedBody?.missionId || payload?.missionId || "");
       const deliveryId = String(parsedBody?.deliveryId || payload?.deliveryId || "");
       const tableId = String(parsedBody?.tableId || payload?.tableId || "");
+      const arrivalToken = String(parsedBody?.arrivalToken || payload?.arrivalToken || "");
+
+      if (eventName === "TABLE_ARRIVED") {
+        setActiveSequence((prev) => {
+          if (!prev) return prev;
+          const updatedLegs = prev.legs.map((leg, idx) => {
+            const isMatch =
+              (deliveryId && normalizeTaskKey(leg.taskId) === normalizeTaskKey(deliveryId)) ||
+              (tableId && String(leg.tableNo || "").toUpperCase() === tableId.toUpperCase()) ||
+              idx === prev.currentLegIndex;
+            if (!isMatch) return leg;
+            return {
+              ...leg,
+              deliveryId: deliveryId || leg.deliveryId || leg.taskId,
+              tableId: tableId || leg.tableId || leg.tableNo,
+              arrivalToken: arrivalToken || leg.arrivalToken,
+            };
+          });
+          return {
+            ...prev,
+            missionId: missionId || prev.missionId,
+            legs: updatedLegs,
+          };
+        });
+        setMissionPhase("arrived");
+        return;
+      }
+
+      // TABLE_DELIVERED: guarantee single completion even if Physical DONE and Web DONE fire simultaneously
+      const dedupKey = normalizeTaskKey(deliveryId || tableId || missionId);
+      if (dedupKey && completedDeliveryKeysRef.current.has(dedupKey)) {
+        return;
+      }
+      if (dedupKey) {
+        completedDeliveryKeysRef.current.add(dedupKey);
+        pendingConfirmDoneRef.current.delete(dedupKey);
+      }
+
       const source = String(parsedBody?.confirmationSource || "PHYSICAL_BUTTON");
+      if (tableId) {
+        setTables((prev) =>
+          prev.map((t) =>
+            t.name.toUpperCase() === tableId.toUpperCase()
+              ? { ...t, status: "served", assignedRobot: null }
+              : t,
+          ),
+        );
+      }
+
       setActiveSequence((prev) => {
         if (!prev) return prev;
-        const updatedLegs = prev.legs.map((leg) =>
-          (deliveryId && normalizeTaskKey(leg.taskId) === normalizeTaskKey(deliveryId)) ||
-          (tableId && String(leg.tableNo || "").toUpperCase() === tableId.toUpperCase())
-            ? { ...leg, status: "completed" as const }
-            : leg,
+        const matchedIdx = prev.legs.findIndex(
+          (leg) =>
+            (deliveryId && normalizeTaskKey(leg.deliveryId || leg.taskId) === normalizeTaskKey(deliveryId)) ||
+            (tableId && String(leg.tableId || leg.tableNo || "").toUpperCase() === tableId.toUpperCase()),
         );
-        return { ...prev, legs: updatedLegs };
+        const idx = matchedIdx >= 0 ? matchedIdx : prev.currentLegIndex;
+        if (idx < 0 || idx >= prev.legs.length) return prev;
+        if (prev.legs[idx].status === "completed") return prev;
+
+        const updatedLegs = [...prev.legs];
+        updatedLegs[idx] = { ...updatedLegs[idx], status: "completed" };
+        const isLastLeg = idx >= updatedLegs.length - 1;
+        if (!isLastLeg) {
+          updatedLegs[idx + 1] = { ...updatedLegs[idx + 1], status: "delivering" };
+          setMissionPhase("moving");
+          return { ...prev, currentLegIndex: idx + 1, legs: updatedLegs };
+        }
+        setMissionPhase("returning");
+        return { ...prev, currentLegIndex: updatedLegs.length, legs: updatedLegs, status: "completed" };
       });
+
+      if (deliveryId) {
+        setRecentSqliteTasks((prev) =>
+          prev.map((rt) =>
+            normalizeTaskKey(rt.taskId) === normalizeTaskKey(deliveryId)
+              ? { ...rt, status: "completed" }
+              : rt,
+          ),
+        );
+      }
+
       showToast(
         source === "PHYSICAL_BUTTON"
           ? `Robot đã xác nhận giao món tại ${tableId || "bàn"} bằng nút vật lý (DONE).`
@@ -1786,8 +1866,12 @@ export const StaffKdsPage: React.FC = () => {
       setLiveTaskAudit(null);
       setMissionPhase("moving");
 
+      completedDeliveryKeysRef.current.clear();
+      pendingConfirmDoneRef.current.clear();
       setActiveSequence({
         sequenceId: seqCode,
+        robotId: effectiveRobot.id,
+        missionId: legs[0]?.taskId || seqCode,
         robotCode: effectiveRobot.code,
         robotName: effectiveRobot.name,
         currentLegIndex: 0,
@@ -1869,113 +1953,67 @@ export const StaffKdsPage: React.FC = () => {
     }
   };
 
-  // Single Confirmation Handler: Confirm Tray Pickup & Advance / Return to Kitchen
-  const handleConfirmNextTable = async (viaHardwareButton: boolean = false) => {
+  // WF-05 v1.2 Confirmation Handler: POST /api/v1/tasks/{id}/confirm-done (with concurrent Physical+Web DONE idempotency)
+  const handleConfirmNextTable = async (_viaHardwareButton: boolean = false) => {
     if (!activeSequence) return;
+    const currentLeg = activeSequence.legs[activeSequence.currentLegIndex];
+    if (!currentLeg || currentLeg.status === "completed") {
+      return;
+    }
+
+    const deliveryId = currentLeg.deliveryId || currentLeg.taskId;
+    const tableId = currentLeg.tableId || currentLeg.tableNo;
+    const missionId = activeSequence.missionId || currentLeg.taskId;
+    const arrivalToken = currentLeg.arrivalToken || "";
+    const dedupKey = normalizeTaskKey(deliveryId || tableId || missionId);
+
+    // Block duplicate submission if already completed (e.g., Physical DONE arrived) or already in-flight
+    if (dedupKey && (completedDeliveryKeysRef.current.has(dedupKey) || pendingConfirmDoneRef.current.has(dedupKey))) {
+      return;
+    }
+
+    const matchedRobot = robots.find((r) => r.code === activeSequence.robotCode);
+    const robotId = activeSequence.robotId || matchedRobot?.id || "";
+    if (!robotId) {
+      showToast("Không xác định được Robot ID để gửi lệnh CONFIRM_DONE!", "info");
+      return;
+    }
+
+    if (dedupKey) pendingConfirmDoneRef.current.add(dedupKey);
     setIsConfirmingTable(true);
     try {
-      const currentLeg = activeSequence.legs[activeSequence.currentLegIndex];
-      const confirmRes = await robotService.confirmNextTable(
-        currentLeg.taskId,
-        viaHardwareButton ? "Nút Bấm Trên Robot" : "Nhân Viên Bếp (Web)",
-        viaHardwareButton,
-      );
+      const confirmRes = await robotService.confirmDone({
+        robotId,
+        missionId,
+        deliveryId,
+        tableId,
+        arrivalToken,
+      });
 
       if (!confirmRes.success) {
-        showToast(confirmRes.message || "Không thể xác nhận hoàn tất chặng giao món!", "info");
+        const errCode = String(confirmRes.code || "").toUpperCase();
+        // If Physical DONE already completed this leg milliseconds earlier, keep locked & do not double-complete
+        if (errCode === "DUPLICATE_CONFIRM_DONE" || errCode === "INVALID_STATE") {
+          showToast(
+            confirmRes.message || `Lượt giao tại ${tableId} đã được xác nhận DONE trước đó.`,
+            "info",
+          );
+          return;
+        }
+        if (dedupKey) pendingConfirmDoneRef.current.delete(dedupKey);
+        showToast(confirmRes.message || "Không thể gửi lệnh CONFIRM_DONE tới robot!", "info");
         return;
       }
 
-      // Cập nhật bàn vừa trả món sang Đã phục vụ (served)
-      setTables((prev) =>
-        prev.map((t) =>
-          t.name.toLowerCase() === currentLeg.tableNo.toLowerCase()
-            ? { ...t, status: "served", assignedRobot: null }
-            : t,
-        ),
+      // WF-05 v1.2: BE returns 202 Accepted; final completion & button lock occur on TABLE_DELIVERED event
+      showToast(
+        `Đã gửi lệnh CONFIRM_DONE tới robot tại ${tableId}. Đang chờ robot xác nhận TABLE_DELIVERED...`,
+        "success",
       );
-
-      const isLastLeg = activeSequence.currentLegIndex >= activeSequence.legs.length - 1;
-      if (!isLastLeg) {
-        // Chuyển sang Chặng tiếp theo: Backend Simulator thực thi di chuyển thật sang bàn kế
-        const nextLeg = activeSequence.legs[activeSequence.currentLegIndex + 1];
-        setLiveTaskAudit(null);
-        setMissionPhase("moving");
-
-        setRecentSqliteTasks((prev) =>
-          prev.map((rt) => {
-            const k = normalizeTaskKey(rt.taskId);
-            if (k === normalizeTaskKey(currentLeg.taskId)) return { ...rt, status: "completed" };
-            if (k === normalizeTaskKey(nextLeg.taskId)) return { ...rt, status: "in_transit" };
-            return rt;
-          }),
-        );
-
-        showToast(
-          `Đã xác nhận lấy món tại ${currentLeg.tableNo}! Robot đang di chuyển tiếp tới ${nextLeg.tableNo}.`,
-          "success",
-        );
-        setActiveSequence((prev) => {
-          if (!prev) return null;
-          const updatedLegs = [...prev.legs];
-          updatedLegs[prev.currentLegIndex] = { ...updatedLegs[prev.currentLegIndex], status: "completed" };
-          updatedLegs[prev.currentLegIndex + 1] = { ...updatedLegs[prev.currentLegIndex + 1], status: "delivering" };
-
-          return {
-            ...prev,
-            currentLegIndex: prev.currentLegIndex + 1,
-            legs: updatedLegs,
-          };
-        });
-        setRobots((prev) =>
-          prev.map((r) =>
-            r.code === activeSequence.robotCode
-              ? {
-                  ...r,
-                  status: "Delivering",
-                  currentZone: `Đang di chuyển tới ${nextLeg.tableNo}`,
-                }
-              : r,
-          ),
-        );
-      } else {
-        // Hoàn tất toàn bộ lượt giao: Robot thực thi lệnh move_to_kitchen quay về Bếp
-        setMissionPhase("returning");
-        setRecentSqliteTasks((prev) =>
-          prev.map((rt) =>
-            normalizeTaskKey(rt.taskId) === normalizeTaskKey(currentLeg.taskId)
-              ? { ...rt, status: "completed" }
-              : rt,
-          ),
-        );
-
-        showToast(
-          `Đã xác nhận lấy món tại ${currentLeg.tableNo}! Hoàn tất lượt giao, robot đang tự động quay về Bếp.`,
-          "success",
-        );
-        setActiveSequence((prev) => {
-          if (!prev) return null;
-          const updatedLegs = [...prev.legs];
-          updatedLegs[prev.currentLegIndex] = { ...updatedLegs[prev.currentLegIndex], status: "completed" };
-
-          return {
-            ...prev,
-            currentLegIndex: prev.legs.length,
-            legs: updatedLegs,
-            status: "completed",
-          };
-        });
-        setRobots((prev) =>
-          prev.map((r) =>
-            r.code === activeSequence.robotCode
-              ? { ...r, status: "Delivering", currentZone: "Đang tự động quay về Bếp..." }
-              : r,
-          ),
-        );
-      }
     } catch (err) {
-      console.warn("Lỗi xác nhận món bàn tiếp theo:", err);
-      showToast("Không thể xác nhận hoàn tất chặng giao món!", "info");
+      if (dedupKey) pendingConfirmDoneRef.current.delete(dedupKey);
+      console.warn("Lỗi gửi lệnh CONFIRM_DONE:", err);
+      showToast("Không thể gửi lệnh CONFIRM_DONE tới robot!", "info");
     } finally {
       setIsConfirmingTable(false);
     }
@@ -4330,10 +4368,16 @@ export const StaffKdsPage: React.FC = () => {
                   <div className="pt-1">
                     <button
                       type="button"
-                      disabled={isConfirmingTable || missionPhase === "moving"}
+                      disabled={
+                        isConfirmingTable ||
+                        missionPhase === "moving" ||
+                        activeSequence.legs[activeSequence.currentLegIndex]?.status === "completed"
+                      }
                       onClick={() => handleConfirmNextTable(false)}
                       className={`w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-black flex items-center justify-center gap-2 transition-all border ${
-                        isConfirmingTable || missionPhase === "moving"
+                        isConfirmingTable ||
+                        missionPhase === "moving" ||
+                        activeSequence.legs[activeSequence.currentLegIndex]?.status === "completed"
                           ? "bg-slate-800/90 text-slate-300 border-cyan-500/30 cursor-not-allowed"
                           : "bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 active:scale-98 text-white shadow-lg shadow-emerald-500/25 border-emerald-400/60 cursor-pointer"
                       }`}
