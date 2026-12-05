@@ -72,6 +72,16 @@ interface AMRNode {
   code?: string;
   name: string;
   status: 'Active' | 'Moving' | 'Idle' | 'SwappingBattery' | 'Alert' | 'Maintenance' | 'Offline';
+  hardwareState?: string;
+  isOnline?: boolean;
+  dispatchReady?: boolean;
+  motionLocked?: boolean;
+  emergencyStopped?: boolean;
+  errorReason?: string | null;
+  socValid?: boolean;
+  voltageValid?: boolean;
+  voltage?: number | null;
+  localizationValid?: boolean;
   battery: number;
   x: number;
   y: number;
@@ -224,7 +234,7 @@ export const AdminTechnicalPage: React.FC = () => {
   const fleetBatteries = amrNodes.map((node) => ({
     code: node.name,
     val: node.battery,
-    status: node.battery < 20 ? 'critical' : node.battery < 50 ? 'warning' : 'nominal',
+    status: node.socValid ? (node.battery < 30 ? 'critical' : node.battery < 50 ? 'warning' : 'nominal') : 'nominal',
   }));
 
   // Dynamic 24h Completion Timeline derived from backend missionStats and missions
@@ -329,7 +339,7 @@ export const AdminTechnicalPage: React.FC = () => {
     const avgBattery = total > 0 ? Math.round(amrNodes.reduce((sum, n) => sum + n.battery, 0) / total) : 0;
     const highBattery = amrNodes.filter((n) => n.battery >= 50).length;
     const midBattery = amrNodes.filter((n) => n.battery >= 20 && n.battery < 50).length;
-    const lowBattery = amrNodes.filter((n) => n.battery < 20).length;
+    const lowBattery = amrNodes.filter((n) => n.socValid && n.battery < 30).length;
     return {
       total,
       movingOrActive,
@@ -632,7 +642,12 @@ export const AdminTechnicalPage: React.FC = () => {
       const scopedRobotIds = new Set(scopedRobots.map((r) => r.code || r.name || r.id));
       const scopedRobotNames = new Set(scopedRobots.map((r) => r.name));
 
-      const mappedNodes: AMRNode[] = scopedRobots.map((r, idx) => {
+      const operationalRobots = scopedRobots.filter((r) => {
+        const key = (r.name || r.code || '').toUpperCase();
+        return isSimulationRunning || !key.startsWith('VORA-SIM');
+      });
+
+      const mappedNodes: AMRNode[] = operationalRobots.map((r, idx) => {
         const statusMap: Record<string, AMRNode['status']> = {
           delivering: 'Moving',
           moving: 'Moving',
@@ -652,6 +667,7 @@ export const AdminTechnicalPage: React.FC = () => {
         };
         const normStatus = (r.status || 'offline').toLowerCase().replace(/[-_\s]/g, '');
         const st = statusMap[normStatus] || 'Offline';
+        const isEstop = normStatus === 'emergencystopped';
         const posX = typeof r.worldX === 'number' ? r.worldX : 0;
         const posY = typeof r.worldY === 'number' ? r.worldY : 0;
 
@@ -661,15 +677,24 @@ export const AdminTechnicalPage: React.FC = () => {
           code: r.code,
           name: r.name || r.code || `AMR-${idx + 1}`,
           status: normStatus === 'maintenance' ? 'Maintenance' : st,
+          hardwareState: isEstop ? 'EmergencyStopped' : (r.status || 'Offline'),
+          isOnline: st !== 'Offline',
+          dispatchReady: false,
+          motionLocked: isEstop || st === 'Alert' || st === 'Offline' || st === 'Maintenance',
+          emergencyStopped: isEstop,
+          socValid: false,
+          localizationValid: false,
           battery: r.battery,
           x: posX,
           y: posY,
-          mission: st === 'Offline'
+          mission: isEstop
+            ? 'Đang khóa an toàn (EmergencyStopped – Chưa sẵn sàng)'
+            : st === 'Offline'
             ? 'Chưa kết nối / Chờ đăng ký MQTT'
             : normStatus === 'maintenance'
             ? 'Đang trong Chế độ Bảo trì / Khóa an toàn'
-            : ((r as any).currentTask || r.targetTable || (st === 'SwappingBattery' ? 'Đang thay pin tại ST_BATTERY_RACK' : 'Chờ lệnh điều phối')),
-          speed: st === 'Moving' ? (r.speed || '0.15 m/s') : '0.0 m/s',
+            : 'Chưa sẵn sàng điều phối (Chờ G_READY)',
+          speed: '—',
           payload: `${r.payloadKg || 0} kg`,
         };
       });
@@ -782,13 +807,31 @@ export const AdminTechnicalPage: React.FC = () => {
           offline: 'Offline',
         };
         const st = statusMap[(match.status || '').toLowerCase().replace(/[-_\s]/g, '')] || node.status;
+        const isEstop = match.emergencyStopped === true || match.hardwareState === 'EmergencyStopped' || (match.status || '').toLowerCase() === 'emergencystopped';
+        const isLocked = match.motionLocked === true || isEstop || st === 'Alert' || st === 'Offline' || st === 'Maintenance';
+        const isReady = match.dispatchReady === true && !isLocked && st === 'Idle';
         return {
           ...node,
-          x: match.currentX,
-          y: match.currentY,
-          battery: match.batteryLevel ?? node.battery,
+          x: match.localizationValid ? match.currentX : node.x,
+          y: match.localizationValid ? match.currentY : node.y,
+          battery: match.socValid ? (match.batteryLevel ?? node.battery) : node.battery,
           status: st,
-          speed: st === 'Moving' ? (node.speed === '0.0 m/s' ? '1.0 m/s' : node.speed) : '0.0 m/s',
+          hardwareState: match.hardwareState ?? (isEstop ? 'EmergencyStopped' : node.hardwareState),
+          isOnline: typeof match.isOnline === 'boolean' ? match.isOnline : (st !== 'Offline'),
+          dispatchReady: isReady,
+          motionLocked: isLocked,
+          emergencyStopped: isEstop,
+          errorReason: match.errorReason ?? node.errorReason,
+          socValid: typeof match.socValid === 'boolean' ? match.socValid : node.socValid,
+          voltageValid: typeof match.voltageValid === 'boolean' ? match.voltageValid : node.voltageValid,
+          voltage: match.voltage !== undefined ? match.voltage : node.voltage,
+          localizationValid: typeof match.localizationValid === 'boolean' ? match.localizationValid : node.localizationValid,
+          mission: isEstop
+            ? `Đang khóa an toàn${match.errorReason ? ` (${match.errorReason})` : ''}`
+            : !isReady
+            ? (st === 'Offline' ? 'Chưa kết nối / Chờ đăng ký MQTT' : 'Chưa sẵn sàng điều phối (Khóa an toàn)')
+            : 'Sẵn sàng điều phối',
+          speed: st === 'Moving' ? '0.15 m/s' : '—',
         };
       });
     });
@@ -810,19 +853,25 @@ export const AdminTechnicalPage: React.FC = () => {
   }, [tables]);
 
   const mapRobots: MapRobotItem[] = useMemo(() => {
-    return rawRobots.map((r) => ({
-      id: r.id,
-      code: r.code,
-      name: r.name,
-      status: r.status === 'Delivering' || r.status === 'Returning' ? 'Delivering' : r.status === 'SwappingBattery' ? 'SwappingBattery' : 'Idle',
-      battery: r.battery,
-      currentZone: r.currentLocation,
-      worldX: r.worldX,
-      worldY: r.worldY,
-      yaw: r.yaw,
-      targetTable: r.targetTable,
-    }));
-  }, [rawRobots]);
+    return rawRobots
+      .filter((r) => isSimulationRunning || !(r.name || r.code || '').toUpperCase().startsWith('VORA-SIM'))
+      .map((r) => {
+        const sr = storeRobots.find((s) => s.id === r.id || s.name === r.name);
+        return {
+          id: r.id,
+          code: r.code,
+          name: r.name,
+          status: r.status === 'Delivering' || r.status === 'Returning' ? 'Delivering' : r.status === 'SwappingBattery' ? 'SwappingBattery' : (r.status || 'Offline'),
+          battery: r.battery,
+          currentZone: r.currentLocation,
+          worldX: sr?.localizationValid ? sr.currentX : r.worldX,
+          worldY: sr?.localizationValid ? sr.currentY : r.worldY,
+          yaw: r.yaw,
+          targetTable: r.targetTable,
+          localizationValid: sr?.localizationValid === true,
+        };
+      });
+  }, [rawRobots, storeRobots, isSimulationRunning]);
 
   // Action: Resolve Alert
   const handleResolveAlert = async (id: string, robot: string) => {
@@ -2002,7 +2051,7 @@ export const AdminTechnicalPage: React.FC = () => {
                       <div className="text-2xl font-black text-emerald-600 font-mono tabular-nums mt-0.5">
                         {fleetTelemetrySummary.total > 0 ? `${fleetTelemetrySummary.avgBattery}%` : '—'}
                       </div>
-                      <span className="text-xs text-slate-500">Pin yếu &lt;20%: {fleetTelemetrySummary.lowBattery}</span>
+                      <span className="text-xs text-slate-500">Pin yếu &lt;30%: {fleetTelemetrySummary.lowBattery}</span>
                     </div>
                     <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0">
                       <BatteryCharging className="w-5 h-5" />
@@ -2016,7 +2065,7 @@ export const AdminTechnicalPage: React.FC = () => {
                     <h3 className="text-sm font-extrabold text-slate-900 tracking-tight">
                       Danh Sách Thiết Bị AMR Trong Đội Xe ({amrNodes.length})
                     </h3>
-                    <p className="text-xs text-slate-500">Giám sát trạng thái telemetry, firmware, pin LiFePO4 và gửi lệnh trực tiếp.</p>
+                    <p className="text-xs text-slate-500">Giám sát trạng thái telemetry, firmware, pin Li-ion 18650 4S và gửi lệnh trực tiếp.</p>
                   </div>
                   <button
                     type="button"
@@ -2037,7 +2086,7 @@ export const AdminTechnicalPage: React.FC = () => {
                       <tr className="border-b border-slate-200 text-slate-400 font-mono uppercase text-[11px]">
                         <th className="py-2.5 px-3">Mã AMR</th>
                         <th className="py-2.5 px-3">Trạng Thái</th>
-                        <th className="py-2.5 px-3">Pin LiFePO4</th>
+                        <th className="py-2.5 px-3">Pin Li-ion 18650 4S</th>
                         <th className="py-2.5 px-3">Tốc Độ</th>
                         <th className="py-2.5 px-3">Nhiệm Vụ Hiện Tại</th>
                         <th className="py-2.5 px-3 text-right">Thao Tác Kỹ Thuật</th>
@@ -2055,24 +2104,39 @@ export const AdminTechnicalPage: React.FC = () => {
                           <tr key={robot.id} className="hover:bg-slate-50 transition-colors">
                             <td className="py-3 px-3 font-mono font-bold text-blue-700">{robot.id} ({robot.name})</td>
                             <td className="py-3 px-3">
-                              <span className={`px-2 py-0.5 rounded-full font-mono text-[11px] font-bold ${robot.status === 'Active' ? 'bg-blue-100 text-blue-800' :
+                              <span className={`px-2 py-0.5 rounded-full font-mono text-[11px] font-bold ${robot.emergencyStopped || robot.status === 'Alert' ? 'bg-rose-100 text-rose-800 border border-rose-300' :
+                                  robot.status === 'Active' ? 'bg-blue-100 text-blue-800' :
                                   robot.status === 'Moving' ? 'bg-cyan-100 text-cyan-800' :
                                     robot.status === 'SwappingBattery' ? 'bg-indigo-100 text-indigo-800' :
                                       robot.status === 'Maintenance' ? 'bg-amber-100 text-amber-800 border border-amber-300' :
                                         'bg-slate-100 text-slate-700'
                                 }`}>
-                                {robot.status === 'Maintenance' ? 'BẢO TRÌ' : robot.status.toUpperCase()}
+                                {robot.emergencyStopped || robot.status === 'Alert'
+                                  ? 'EmergencyStopped – Đang khóa an toàn'
+                                  : robot.status === 'Maintenance'
+                                  ? 'BẢO TRÌ / KHÓA'
+                                  : robot.status === 'Offline'
+                                  ? 'OFFLINE'
+                                  : robot.status.toUpperCase()}
                               </span>
                             </td>
                             <td className="py-3 px-3">
-                              <div className="flex items-center gap-2">
-                                <span className={`font-mono font-bold ${robot.battery < 20 ? 'text-rose-600' : 'text-emerald-600'}`}>
-                                  {robot.battery}%
-                                </span>
-                                <div className="w-16 bg-slate-200 h-1.5 rounded-full overflow-hidden">
-                                  <div className={`h-full rounded-full ${robot.battery < 20 ? 'bg-rose-500' : 'bg-emerald-500'}`} style={{ width: `${robot.battery}%` }} />
+                              {robot.socValid ? (
+                                <div className="flex items-center gap-2">
+                                  <span className={`font-mono font-bold ${robot.battery < 30 ? 'text-rose-600' : 'text-emerald-600'}`}>
+                                    {robot.battery}%
+                                  </span>
+                                  <div className="w-16 bg-slate-200 h-1.5 rounded-full overflow-hidden">
+                                    <div className={`h-full rounded-full ${robot.battery < 30 ? 'bg-rose-500' : 'bg-emerald-500'}`} style={{ width: `${robot.battery}%` }} />
+                                  </div>
                                 </div>
-                              </div>
+                              ) : (
+                                <span className="font-mono text-[11px] text-slate-500">
+                                  {robot.voltageValid && typeof robot.voltage === 'number'
+                                    ? `${robot.voltage.toFixed(1)}V (Chưa đo SOC)`
+                                    : 'Chưa đo SOC'}
+                                </span>
+                              )}
                             </td>
                             <td className="py-3 px-3 font-mono text-slate-600">{robot.speed}</td>
                             <td className="py-3 px-3 font-medium text-slate-800">{robot.mission}</td>
@@ -2091,15 +2155,21 @@ export const AdminTechnicalPage: React.FC = () => {
                               </button>
                               <button
                                 type="button"
-                                onClick={() => handleSendToDock(robot.id)}
-                                className="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold border border-blue-200 cursor-pointer text-xs"
+                                disabled
+                                title="Robot chưa hỗ trợ trạm thay pin"
+                                className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-400 font-bold border border-slate-200 cursor-not-allowed text-xs opacity-60"
                               >
                                 Về Trạm Thay Pin
                               </button>
                               <button
                                 type="button"
+                                disabled={robot.motionLocked === true || robot.emergencyStopped === true || !robot.dispatchReady || robot.status === 'Alert' || robot.status === 'Offline'}
                                 onClick={() => handlePauseAmr(robot.id)}
-                                className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer text-xs"
+                                title={robot.motionLocked || robot.emergencyStopped || !robot.dispatchReady ? 'Đang khóa chuyển động / Chưa đủ G_READY' : 'Điều khiển chuyển động'}
+                                className={`px-2.5 py-1 rounded-lg font-bold text-xs ${robot.motionLocked || robot.emergencyStopped || !robot.dispatchReady || robot.status === 'Alert' || robot.status === 'Offline'
+                                  ? 'bg-slate-100 text-slate-400 cursor-not-allowed opacity-60'
+                                  : 'bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer'
+                                }`}
                               >
                                 {robot.status === 'Idle' ? 'Chạy' : 'Dừng'}
                               </button>
@@ -2365,7 +2435,7 @@ export const AdminTechnicalPage: React.FC = () => {
 
                   <div className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm flex items-start justify-between gap-2.5">
                     <div className="space-y-0.5 min-w-0">
-                      <span className="text-[11px] font-bold text-slate-500 uppercase font-mono block truncate">Pin LiFePO4 Trung Bình</span>
+                      <span className="text-[11px] font-bold text-slate-500 uppercase font-mono block truncate">Pin Li-ion 18650 4S Trung Bình</span>
                       <div className={`text-xl sm:text-2xl font-black font-mono tabular-nums ${fleetTelemetrySummary.avgBattery < 20 && fleetTelemetrySummary.total > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
                         {fleetTelemetrySummary.total > 0 ? `${fleetTelemetrySummary.avgBattery}%` : '—'}
                       </div>
@@ -2550,7 +2620,7 @@ export const AdminTechnicalPage: React.FC = () => {
                             <Activity className="w-4 h-4 text-emerald-600" />
                             <span>Phân Bổ Trạng Thái &amp; Pin Đội Xe</span>
                           </h3>
-                          <p className="text-xs text-slate-500">Tình trạng vận hành và dung lượng pin LiFePO4 hiện thời.</p>
+                          <p className="text-xs text-slate-500">Tình trạng vận hành và dung lượng pin Li-ion 18650 4S hiện thời.</p>
                         </div>
                         <span className="text-xs font-mono font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-lg border border-slate-200 tabular-nums shrink-0">
                           {fleetTelemetrySummary.total} Robot
@@ -2584,7 +2654,7 @@ export const AdminTechnicalPage: React.FC = () => {
 
                       <div className="pt-2 border-t border-slate-100 space-y-1.5">
                         <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-400">
-                          Phân Tầng Mức Pin LiFePO4
+                          Phân Tầng Mức Pin Li-ion 18650 4S
                         </span>
                         <div className="grid grid-cols-3 gap-2 text-xs">
                           <div className="p-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-center">

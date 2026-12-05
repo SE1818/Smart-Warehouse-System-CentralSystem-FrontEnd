@@ -58,6 +58,7 @@ export interface MapRobotItem {
   latencyMs?: number;
   targetTable?: string;
   cargoLevel?: number | null;
+  localizationValid?: boolean;
 }
 
 export interface MapArrivalAlert {
@@ -930,8 +931,17 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
     // LAYER 2.4: WAYPOINTS LAYER (NAV2 / TECHNICAL ONLY)
     // =========================================================================
     if (mode === 'technical' && showWaypoints) {
+      const renderedLabels = new Set<string>([
+        ...resolvedTables.map((t) => (t.name || '').trim().toUpperCase()),
+        ...resolvedStations.map((s) => (s.name || '').trim().toUpperCase()),
+      ]);
+      const drawnWaypoints = new Set<string>();
+
       resolvedWaypoints.forEach((wp) => {
         if (wp.worldX === undefined || wp.worldY === undefined) return;
+        const wpKey = (wp.name || '').trim().toUpperCase();
+        if (wpKey && drawnWaypoints.has(wpKey)) return;
+        if (wpKey) drawnWaypoints.add(wpKey);
         const wpPx = rosToCanvasPixel(wp.worldX, wp.worldY, effectiveMetadata);
         const isHovered = (hoveredWaypoint?.id && hoveredWaypoint.id === wp.id) || hoveredWaypoint?.name === wp.name;
 
@@ -982,11 +992,13 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
           ctx.restore();
         }
 
-        ctx.fillStyle = '#e2e8f0';
-        ctx.font = 'bold 9px monospace';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'top';
-        ctx.fillText(wp.name, wpPx.x, wpPx.y + 12);
+        if (!wpKey || !renderedLabels.has(wpKey)) {
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = 'bold 9px monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'top';
+          ctx.fillText(wp.name, wpPx.x, wpPx.y + 12);
+        }
       });
     }
 
@@ -995,6 +1007,8 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
     // =========================================================================
     resolvedRobots.forEach((robot) => {
       if (robot.worldX === undefined || robot.worldY === undefined) return;
+      // WF-05 v1.2: Never render robot marker at default (0,0) or when localizationValid !== true
+      if (robot.localizationValid !== true) return;
       const robotPx = rosToCanvasPixel(robot.worldX, robot.worldY, effectiveMetadata);
       const normStatus = (robot.status || '').toLowerCase();
       const isArrived = normStatus === 'arrived';
@@ -1171,9 +1185,8 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
 
   return (
     <div
-      className={`relative flex flex-col rounded-2xl overflow-hidden select-none shadow-xl ${
-        mode === 'simplified' ? 'bg-white border border-slate-200 shadow-xs' : 'bg-slate-900 border border-slate-800'
-      } ${className}`}
+      className={`relative flex flex-col rounded-2xl overflow-hidden select-none shadow-xl ${mode === 'simplified' ? 'bg-white border border-slate-200 shadow-xs' : 'bg-slate-900 border border-slate-800'
+        } ${className}`}
     >
       {/* Top Header / Map Toolbar */}
       {mode === 'simplified' ? (
@@ -1206,11 +1219,10 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
                 type="button"
                 onClick={onToggleChime}
                 aria-pressed={chimeEnabled !== false}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer shrink-0 ${
-                  chimeEnabled !== false
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer shrink-0 ${chimeEnabled !== false
                     ? 'bg-[#fef3c7] border-[#f59e0b] text-[#92400e] hover:bg-amber-200/80'
                     : 'bg-slate-100 border-slate-300 text-slate-500 hover:bg-slate-200/70'
-                }`}
+                  }`}
                 title="Bật hoặc tắt chuông báo khi robot tới bàn"
               >
                 {chimeEnabled !== false ? (
@@ -1317,11 +1329,10 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
             <button
               type="button"
               onClick={() => setShowRawSlam((prev) => !prev)}
-              className={`flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs sm:text-xs font-bold transition-all border cursor-pointer shrink-0 ${
-                showRawSlam
+              className={`flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs sm:text-xs font-bold transition-all border cursor-pointer shrink-0 ${showRawSlam
                   ? 'bg-blue-600/30 text-blue-300 border-blue-500/50'
                   : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-slate-200'
-              }`}
+                }`}
               title="Bật/Tắt lớp bản đồ mặt bằng"
             >
               {showRawSlam ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
@@ -1331,11 +1342,10 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
             <button
               type="button"
               onClick={() => setShowTrajectories((prev) => !prev)}
-              className={`flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs sm:text-xs font-bold transition-all border cursor-pointer shrink-0 ${
-                showTrajectories
+              className={`flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs sm:text-xs font-bold transition-all border cursor-pointer shrink-0 ${showTrajectories
                   ? 'bg-emerald-600/30 text-emerald-300 border-emerald-500/50'
                   : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-slate-200'
-              }`}
+                }`}
               title="Bật/Tắt đường đi của AMR"
             >
               <Navigation className="w-3.5 h-3.5" />
@@ -1345,11 +1355,10 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
             <button
               type="button"
               onClick={() => setShowWaypoints((prev) => !prev)}
-              className={`flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs sm:text-xs font-bold transition-all border cursor-pointer shrink-0 ${
-                showWaypoints
+              className={`flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs sm:text-xs font-bold transition-all border cursor-pointer shrink-0 ${showWaypoints
                   ? 'bg-cyan-600/30 text-cyan-300 border-cyan-500/50'
                   : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-slate-200'
-              }`}
+                }`}
               title="Bật/Tắt hiển thị Điểm dừng"
             >
               <MapPin className="w-3.5 h-3.5" />
@@ -1361,11 +1370,10 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
             <button
               type="button"
               onClick={() => setShowCoordinateOverlay((prev) => !prev)}
-              className={`flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs sm:text-xs font-bold transition-all border cursor-pointer shrink-0 ${
-                showCoordinateOverlay
+              className={`flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs sm:text-xs font-bold transition-all border cursor-pointer shrink-0 ${showCoordinateOverlay
                   ? 'bg-amber-600/30 text-amber-300 border-amber-500/50'
                   : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-slate-200'
-              }`}
+                }`}
               title="Bật/Tắt hiển thị tọa độ"
             >
               <Crosshair className="w-3.5 h-3.5" />
@@ -1405,9 +1413,8 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
       {/* Main Interactive Canvas Area */}
       <div
         ref={containerRef}
-        className={`relative flex-1 overflow-hidden flex items-center justify-center cursor-grab active:cursor-grabbing min-h-[420px] sm:min-h-[520px] lg:min-h-[580px] w-full ${
-          mode === 'simplified' ? 'bg-slate-100/70' : 'bg-slate-950'
-        }`}
+        className={`relative flex-1 overflow-hidden flex items-center justify-center cursor-grab active:cursor-grabbing min-h-[420px] sm:min-h-[520px] lg:min-h-[580px] w-full ${mode === 'simplified' ? 'bg-slate-100/70' : 'bg-slate-950'
+          }`}
       >
         {mode === 'technical' && resolvedWaypoints.length === 0 && (
           <div className="absolute top-2.5 sm:top-3 left-1/2 -translate-x-1/2 bg-amber-950/90 backdrop-blur-md border border-amber-500/50 text-amber-200 px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-xl sm:rounded-full text-[11px] flex items-center gap-1.5 sm:gap-2 z-20 shadow-lg pointer-events-none max-w-[92%] text-center">
@@ -1431,34 +1438,31 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
           onTouchCancel={handleTouchEnd}
-          className={`rounded-xl shadow-2xl transition-transform touch-none select-none max-w-full max-h-full ${
-            mode === 'simplified' ? 'border border-slate-200' : 'border border-slate-800/80'
-          }`}
+          className={`rounded-xl shadow-2xl transition-transform touch-none select-none max-w-full max-h-full ${mode === 'simplified' ? 'border border-slate-200' : 'border border-slate-800/80'
+            }`}
         />
 
         {/* Hover Table Tooltip Overlay */}
         {hoveredTable && (
           <div
-            className={`absolute top-4 left-4 backdrop-blur-md rounded-xl p-3 shadow-2xl text-xs space-y-1.5 pointer-events-none z-20 ${
-              mode === 'simplified'
+            className={`absolute top-4 left-4 backdrop-blur-md rounded-xl p-3 shadow-2xl text-xs space-y-1.5 pointer-events-none z-20 ${mode === 'simplified'
                 ? 'bg-white/95 border border-slate-200 text-slate-900'
                 : 'bg-slate-900/95 border border-slate-750 text-white'
-            }`}
+              }`}
           >
             <div className="flex items-center justify-between gap-3">
               <span className={`font-extrabold text-xs ${mode === 'simplified' ? 'text-blue-700' : 'text-blue-400'}`}>
                 {hoveredTable.name}
               </span>
               <span
-                className={`px-2 py-0.5 rounded text-xs font-bold ${
-                  hoveredTable.status === 'waiting'
+                className={`px-2 py-0.5 rounded text-xs font-bold ${hoveredTable.status === 'waiting'
                     ? 'bg-amber-500/20 text-amber-600'
                     : hoveredTable.status === 'serving'
-                    ? 'bg-blue-500/20 text-blue-600'
-                    : hoveredTable.status === 'served'
-                    ? 'bg-teal-500/20 text-teal-700'
-                    : 'bg-slate-200 text-slate-700'
-                }`}
+                      ? 'bg-blue-500/20 text-blue-600'
+                      : hoveredTable.status === 'served'
+                        ? 'bg-teal-500/20 text-teal-700'
+                        : 'bg-slate-200 text-slate-700'
+                  }`}
               >
                 {hoveredTable.status.toUpperCase()}
               </span>
@@ -1496,11 +1500,10 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
                   </span>
                 </div>
                 <span
-                  className={`px-2 py-0.5 rounded-full text-[11px] font-mono font-bold border shrink-0 ${
-                    arrivalAlert.chimePlayed !== false
+                  className={`px-2 py-0.5 rounded-full text-[11px] font-mono font-bold border shrink-0 ${arrivalAlert.chimePlayed !== false
                       ? 'bg-[#dbf9eb] border-[#10b981] text-[#064e3b]'
                       : 'bg-slate-100 border-slate-300 text-slate-600'
-                  }`}
+                    }`}
                 >
                   {arrivalAlert.chimePlayed !== false ? 'Đã phát chuông' : 'Đã tắt chuông'}
                 </span>

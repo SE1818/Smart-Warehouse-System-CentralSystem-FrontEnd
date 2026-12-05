@@ -18,6 +18,17 @@ export interface MonitorRobot extends Robot {
   currentY: number;
   batteryLevel: number;
   ipAddress?: string;
+  hardwareState?: string;
+  isOnline?: boolean;
+  dispatchReady?: boolean;
+  dispatchBlockReason?: string;
+  motionLocked?: boolean;
+  emergencyStopped?: boolean;
+  errorReason?: string | null;
+  localizationValid?: boolean;
+  socValid?: boolean;
+  voltageValid?: boolean;
+  voltage?: number | null;
 }
 
 interface RobotState {
@@ -271,6 +282,86 @@ export const useRobotStore = create<RobotState>((set, get) => {
 
       connection.on('ReceiveRobotStatusChanged', handleRobotStatusPayload);
       connection.on('RobotStatusUpdated', handleRobotStatusPayload);
+
+      // WF-05 v1.2: Live hardware state, G_READY, safety lock, and telemetry validity from MQTT bridge
+      connection.on('RobotHardwareStateUpdated', (data: {
+        robotId: string;
+        hardwareRobotId?: string;
+        hardwareState?: string;
+        robotStatus?: string;
+        isOnline?: boolean;
+        dispatchReady?: boolean;
+        dispatchBlockReason?: string;
+        errorReason?: string | null;
+      }) => {
+        set((state) => {
+          const idx = state.robots.findIndex((r) => r.id === data.robotId || r.name === data.hardwareRobotId);
+          if (idx === -1) return {};
+          const next = [...state.robots];
+          next[idx] = {
+            ...next[idx],
+            status: data.robotStatus ? normalizeRobotStatus(data.robotStatus) : next[idx].status,
+            hardwareState: data.hardwareState ?? next[idx].hardwareState,
+            isOnline: typeof data.isOnline === 'boolean' ? data.isOnline : next[idx].isOnline,
+            dispatchReady: typeof data.dispatchReady === 'boolean' ? data.dispatchReady : next[idx].dispatchReady,
+            dispatchBlockReason: data.dispatchBlockReason ?? next[idx].dispatchBlockReason,
+            errorReason: data.errorReason !== undefined ? data.errorReason : next[idx].errorReason,
+            emergencyStopped: data.hardwareState === 'EmergencyStopped' ? true : next[idx].emergencyStopped,
+          };
+          return { robots: next };
+        });
+      });
+
+      connection.on('RobotSafetyUpdated', (data: {
+        robotId: string;
+        hardwareRobotId?: string;
+        emergencyStopped?: boolean;
+        motionLocked?: boolean;
+        safetyValid?: boolean;
+      }) => {
+        set((state) => {
+          const idx = state.robots.findIndex((r) => r.id === data.robotId || r.name === data.hardwareRobotId);
+          if (idx === -1) return {};
+          const next = [...state.robots];
+          next[idx] = {
+            ...next[idx],
+            emergencyStopped: typeof data.emergencyStopped === 'boolean' ? data.emergencyStopped : next[idx].emergencyStopped,
+            motionLocked: typeof data.motionLocked === 'boolean' ? data.motionLocked : next[idx].motionLocked,
+            status: data.emergencyStopped ? 'EmergencyStopped' as any : next[idx].status,
+          };
+          return { robots: next };
+        });
+      });
+
+      connection.on('RobotTelemetryUpdated', (data: {
+        robotId: string;
+        hardwareRobotId?: string;
+        localizationValid?: boolean;
+        x?: number;
+        y?: number;
+        yaw?: number;
+        socValid?: boolean;
+        batteryPercentage?: number | null;
+        voltageValid?: boolean;
+        voltage?: number | null;
+      }) => {
+        set((state) => {
+          const idx = state.robots.findIndex((r) => r.id === data.robotId || r.name === data.hardwareRobotId);
+          if (idx === -1) return {};
+          const next = [...state.robots];
+          next[idx] = {
+            ...next[idx],
+            localizationValid: typeof data.localizationValid === 'boolean' ? data.localizationValid : next[idx].localizationValid,
+            currentX: data.localizationValid && typeof data.x === 'number' ? data.x : next[idx].currentX,
+            currentY: data.localizationValid && typeof data.y === 'number' ? data.y : next[idx].currentY,
+            socValid: typeof data.socValid === 'boolean' ? data.socValid : next[idx].socValid,
+            batteryLevel: data.socValid && typeof data.batteryPercentage === 'number' ? data.batteryPercentage : next[idx].batteryLevel,
+            voltageValid: typeof data.voltageValid === 'boolean' ? data.voltageValid : next[idx].voltageValid,
+            voltage: data.voltageValid && typeof data.voltage === 'number' ? data.voltage : next[idx].voltage,
+          };
+          return { robots: next };
+        });
+      });
 
       connection.on('ReceiveSlamMapUpdate', (map: any) => {
         // Persist SLAM map and real MQTT waypoints directly into local SQLite
