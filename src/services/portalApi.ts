@@ -108,7 +108,7 @@ export interface FleetAMR {
   code: string;
   name: string;
   model: string;
-  status: 'Delivering' | 'Idle' | 'SwappingBattery' | 'Returning' | 'Maintenance';
+  status: 'Delivering' | 'Idle' | 'SwappingBattery' | 'Returning' | 'Maintenance' | 'Offline' | 'EmergencyStopped' | 'Fault';
   battery: number;
   rssi: string;
   pingMs: number;
@@ -264,17 +264,25 @@ export const tenantService = {
 };
 
 function mapRobotDtoToFleetAMR(dto: any, tenantSlug?: string, tenantName?: string): FleetAMR {
-  const statusStr = (dto.status || 'Idle').toLowerCase().replace(/[-_\s]/g, '');
-  const normalizedStatus: 'Delivering' | 'Idle' | 'SwappingBattery' | 'Returning' | 'Maintenance' =
-    statusStr.includes('maint')
+  const statusStr = (dto.status || 'Offline').toLowerCase().replace(/[-_\s]/g, '');
+  const normalizedStatus: FleetAMR['status'] =
+    statusStr.includes('offline') || statusStr.includes('disconnect')
+      ? 'Offline'
+      : statusStr.includes('emergencystop') || statusStr.includes('estop')
+      ? 'EmergencyStopped'
+      : statusStr.includes('fault') || statusStr.includes('error') || statusStr.includes('block') || statusStr.includes('assistance')
+      ? 'Fault'
+      : statusStr.includes('maint') || statusStr.includes('diagnostic') || statusStr.includes('paused') || statusStr.includes('booting')
       ? 'Maintenance'
-      : statusStr.includes('mov') || statusStr.includes('deliv') || statusStr === 'active'
+      : statusStr.includes('mov') || statusStr.includes('deliv') || statusStr === 'active' || statusStr.includes('arrived') || statusStr.includes('waitingattable')
       ? 'Delivering'
-      : statusStr.includes('swap') || statusStr.includes('lowbattery')
+      : statusStr.includes('swap') || statusStr.includes('lowbattery') || statusStr.includes('needscharging')
       ? 'SwappingBattery'
       : statusStr.includes('return')
       ? 'Returning'
-      : 'Idle';
+      : statusStr === 'idle' || statusStr === 'available' || statusStr === 'ready'
+      ? 'Idle'
+      : 'Offline';
 
   const tId = (dto.assignedTenantId || dto.tenantId || dto.ownerTenantId || '').toString().toLowerCase();
   const resolvedSlug = dto.tenantSlug || tenantSlug || '';

@@ -71,7 +71,7 @@ interface AMRNode {
   robotGuid?: string;
   code?: string;
   name: string;
-  status: 'Active' | 'Moving' | 'Idle' | 'SwappingBattery' | 'Alert' | 'Maintenance';
+  status: 'Active' | 'Moving' | 'Idle' | 'SwappingBattery' | 'Alert' | 'Maintenance' | 'Offline';
   battery: number;
   x: number;
   y: number;
@@ -112,7 +112,7 @@ export const AdminTechnicalPage: React.FC = () => {
     }
   });
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
-  const [isSimulationRunning, setIsSimulationRunning] = useState(true);
+  const [isSimulationRunning, setIsSimulationRunning] = useState(false);
   const [selectedAmr, setSelectedAmr] = useState<AMRNode | null>(null);
   const [emergencyStop, setEmergencyStop] = useState(false);
   const [_loading, setLoading] = useState(true);
@@ -633,19 +633,25 @@ export const AdminTechnicalPage: React.FC = () => {
       const scopedRobotNames = new Set(scopedRobots.map((r) => r.name));
 
       const mappedNodes: AMRNode[] = scopedRobots.map((r, idx) => {
-        const statusMap: Record<string, 'Active' | 'Moving' | 'Idle' | 'SwappingBattery' | 'Alert' | 'Maintenance'> = {
+        const statusMap: Record<string, AMRNode['status']> = {
           delivering: 'Moving',
           moving: 'Moving',
           swappingbattery: 'SwappingBattery',
           lowbatterywaitingswap: 'SwappingBattery',
           returning: 'Moving',
           idle: 'Idle',
+          available: 'Idle',
           maintenance: 'Maintenance',
+          diagnosticcheck: 'Maintenance',
+          paused: 'Maintenance',
+          booting: 'Maintenance',
           fault: 'Alert',
+          blocked: 'Alert',
           emergencystopped: 'Alert',
+          offline: 'Offline',
         };
-        const normStatus = (r.status || '').toLowerCase().replace(/[-_\s]/g, '');
-        const st = statusMap[normStatus] || 'Idle';
+        const normStatus = (r.status || 'offline').toLowerCase().replace(/[-_\s]/g, '');
+        const st = statusMap[normStatus] || 'Offline';
         const posX = typeof r.worldX === 'number' ? r.worldX : 0;
         const posY = typeof r.worldY === 'number' ? r.worldY : 0;
 
@@ -658,10 +664,12 @@ export const AdminTechnicalPage: React.FC = () => {
           battery: r.battery,
           x: posX,
           y: posY,
-          mission: normStatus === 'maintenance'
-            ? 'Đang trong Chế độ Bảo trì Kỹ thuật (Phanh mở)'
+          mission: st === 'Offline'
+            ? 'Chưa kết nối / Chờ đăng ký MQTT'
+            : normStatus === 'maintenance'
+            ? 'Đang trong Chế độ Bảo trì / Khóa an toàn'
             : ((r as any).currentTask || r.targetTable || (st === 'SwappingBattery' ? 'Đang thay pin tại ST_BATTERY_RACK' : 'Chờ lệnh điều phối')),
-          speed: normStatus === 'maintenance' ? '0.0 m/s' : (r.speed || (st === 'Moving' ? '1.0 m/s' : '0.0 m/s')),
+          speed: st === 'Moving' ? (r.speed || '0.15 m/s') : '0.0 m/s',
           payload: `${r.payloadKg || 0} kg`,
         };
       });
@@ -733,13 +741,21 @@ export const AdminTechnicalPage: React.FC = () => {
             worldX: sr.currentX,
             worldY: sr.currentY,
             battery: sr.batteryLevel,
-            status: (normSrStatus === 'moving' || normSrStatus === 'delivering'
+            status: (normSrStatus === 'offline'
+              ? 'Offline'
+              : normSrStatus === 'emergencystopped'
+              ? 'EmergencyStopped'
+              : normSrStatus === 'fault' || normSrStatus === 'blocked'
+              ? 'Fault'
+              : normSrStatus === 'moving' || normSrStatus === 'delivering'
               ? 'Delivering'
               : (normSrStatus === 'swappingbattery' || normSrStatus === 'lowbatterywaitingswap')
               ? 'SwappingBattery'
-              : normSrStatus === 'maintenance'
+              : normSrStatus === 'maintenance' || normSrStatus === 'diagnosticcheck' || normSrStatus === 'paused'
               ? 'Maintenance'
-              : 'Idle') as any,
+              : normSrStatus === 'idle' || normSrStatus === 'available'
+              ? 'Idle'
+              : 'Offline') as any,
           };
         }
       });
@@ -750,15 +766,20 @@ export const AdminTechnicalPage: React.FC = () => {
       return prevNodes.map((node) => {
         const match = storeRobots.find((sr) => sr.id === node.id || sr.name === node.name);
         if (!match) return node;
-        const statusMap: Record<string, 'Active' | 'Moving' | 'Idle' | 'SwappingBattery' | 'Alert' | 'Maintenance'> = {
+        const statusMap: Record<string, AMRNode['status']> = {
           moving: 'Moving',
           delivering: 'Moving',
           swappingbattery: 'SwappingBattery',
           lowbatterywaitingswap: 'SwappingBattery',
           idle: 'Idle',
+          available: 'Idle',
           maintenance: 'Maintenance',
+          diagnosticcheck: 'Maintenance',
+          paused: 'Maintenance',
           fault: 'Alert',
+          blocked: 'Alert',
           emergencystopped: 'Alert',
+          offline: 'Offline',
         };
         const st = statusMap[(match.status || '').toLowerCase().replace(/[-_\s]/g, '')] || node.status;
         return {
