@@ -892,10 +892,42 @@ export const StaffKdsPage: React.FC = () => {
       }
     };
 
+    // WF-05 v1.2: Sync Physical DONE & Web CONFIRM_DONE via RobotHardwareEvent (TABLE_DELIVERED locks DONE button)
+    const handleRobotHardwareEvent = (payload: any) => {
+      const eventName = String(payload?.eventName || payload?.event || "").toUpperCase();
+      if (eventName !== "TABLE_DELIVERED") return;
+      let parsedBody: any = {};
+      try {
+        if (typeof payload?.payload === "string") parsedBody = JSON.parse(payload.payload);
+      } catch {
+        // ignore
+      }
+      const deliveryId = String(parsedBody?.deliveryId || payload?.deliveryId || "");
+      const tableId = String(parsedBody?.tableId || payload?.tableId || "");
+      const source = String(parsedBody?.confirmationSource || "PHYSICAL_BUTTON");
+      setActiveSequence((prev) => {
+        if (!prev) return prev;
+        const updatedLegs = prev.legs.map((leg) =>
+          (deliveryId && normalizeTaskKey(leg.taskId) === normalizeTaskKey(deliveryId)) ||
+          (tableId && String(leg.tableNo || "").toUpperCase() === tableId.toUpperCase())
+            ? { ...leg, status: "completed" as const }
+            : leg,
+        );
+        return { ...prev, legs: updatedLegs };
+      });
+      showToast(
+        source === "PHYSICAL_BUTTON"
+          ? `Robot đã xác nhận giao món tại ${tableId || "bàn"} bằng nút vật lý (DONE).`
+          : `Đã nhận xác nhận TABLE_DELIVERED tại ${tableId || "bàn"}.`,
+        "success",
+      );
+    };
+
     signalRConnection.on("AssistedDropoffArrived", handleAssistedDropoffArrived);
     signalRConnection.on("TaskStatusUpdated", handleTaskStatusUpdated);
     signalRConnection.on("RobotStatusUpdated", handleRobotStatusUpdated);
     signalRConnection.on("ReceiveRobotStatusChanged", handleRobotStatusUpdated);
+    signalRConnection.on("RobotHardwareEvent", handleRobotHardwareEvent);
     signalRConnection.on("TableRerouteConflictArrived", handleTableRerouteConflictArrived);
     signalRConnection.on("ReceiveTaskRerouted", handleRealtimeTaskRerouted);
     signalRConnection.on("ReceiveTaskStatusChanged", handleReceiveTaskStatusChanged);
@@ -904,6 +936,7 @@ export const StaffKdsPage: React.FC = () => {
       signalRConnection.off("TaskStatusUpdated", handleTaskStatusUpdated);
       signalRConnection.off("RobotStatusUpdated", handleRobotStatusUpdated);
       signalRConnection.off("ReceiveRobotStatusChanged", handleRobotStatusUpdated);
+      signalRConnection.off("RobotHardwareEvent", handleRobotHardwareEvent);
       signalRConnection.off("TableRerouteConflictArrived", handleTableRerouteConflictArrived);
       signalRConnection.off("ReceiveTaskRerouted", handleRealtimeTaskRerouted);
       signalRConnection.off("ReceiveTaskStatusChanged", handleReceiveTaskStatusChanged);

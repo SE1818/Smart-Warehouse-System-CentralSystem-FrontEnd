@@ -336,7 +336,10 @@ export const AdminTechnicalPage: React.FC = () => {
     const swapping = amrNodes.filter((n) => n.status === 'SwappingBattery').length;
     const maintenance = amrNodes.filter((n) => n.status === 'Maintenance').length;
     const alertState = amrNodes.filter((n) => n.status === 'Alert').length;
-    const avgBattery = total > 0 ? Math.round(amrNodes.reduce((sum, n) => sum + n.battery, 0) / total) : 0;
+    const validSocNodes = amrNodes.filter((n) => n.socValid === true);
+    const avgBattery = validSocNodes.length > 0
+      ? Math.round(validSocNodes.reduce((sum, n) => sum + n.battery, 0) / validSocNodes.length)
+      : null;
     const highBattery = amrNodes.filter((n) => n.battery >= 50).length;
     const midBattery = amrNodes.filter((n) => n.battery >= 20 && n.battery < 50).length;
     const lowBattery = amrNodes.filter((n) => n.socValid && n.battery < 30).length;
@@ -2049,7 +2052,7 @@ export const AdminTechnicalPage: React.FC = () => {
                     <div>
                       <span className="text-[11px] font-bold text-slate-500 uppercase font-mono">Pin TB Đội Xe</span>
                       <div className="text-2xl font-black text-emerald-600 font-mono tabular-nums mt-0.5">
-                        {fleetTelemetrySummary.total > 0 ? `${fleetTelemetrySummary.avgBattery}%` : '—'}
+                        {fleetTelemetrySummary.avgBattery !== null ? `${fleetTelemetrySummary.avgBattery}%` : '—'}
                       </div>
                       <span className="text-xs text-slate-500">Pin yếu &lt;30%: {fleetTelemetrySummary.lowBattery}</span>
                     </div>
@@ -2436,11 +2439,11 @@ export const AdminTechnicalPage: React.FC = () => {
                   <div className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm flex items-start justify-between gap-2.5">
                     <div className="space-y-0.5 min-w-0">
                       <span className="text-[11px] font-bold text-slate-500 uppercase font-mono block truncate">Pin Li-ion 18650 4S Trung Bình</span>
-                      <div className={`text-xl sm:text-2xl font-black font-mono tabular-nums ${fleetTelemetrySummary.avgBattery < 20 && fleetTelemetrySummary.total > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
-                        {fleetTelemetrySummary.total > 0 ? `${fleetTelemetrySummary.avgBattery}%` : '—'}
+                      <div className={`text-xl sm:text-2xl font-black font-mono tabular-nums ${fleetTelemetrySummary.avgBattery !== null && fleetTelemetrySummary.avgBattery < 30 ? 'text-rose-600' : fleetTelemetrySummary.avgBattery !== null ? 'text-emerald-600' : 'text-slate-400'}`}>
+                        {fleetTelemetrySummary.avgBattery !== null ? `${fleetTelemetrySummary.avgBattery}%` : '—'}
                       </div>
                       <p className="text-xs text-slate-600 font-medium tabular-nums truncate">
-                        Pin &lt;20%: <strong className={fleetTelemetrySummary.lowBattery > 0 ? 'text-rose-600' : 'text-slate-800'}>{fleetTelemetrySummary.lowBattery}</strong> • Cảnh báo: <strong>{alerts.length}</strong>
+                        Pin &lt;30%: <strong className={fleetTelemetrySummary.lowBattery > 0 ? 'text-rose-600' : 'text-slate-800'}>{fleetTelemetrySummary.lowBattery}</strong> • Cảnh báo: <strong>{alerts.length}</strong>
                       </p>
                     </div>
                     <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0">
