@@ -7,7 +7,7 @@ import { renderToString } from 'react-dom/server';
 
 // main inputs
 import App from '../App';
-import { queryClient } from '../services/queryClient';
+import { queryClient } from '../infrastructure/http/queryClient';
 
 function Root() {
   return (
