@@ -1,33 +1,44 @@
-import axios from 'axios';
+import apiClient from '@/infrastructure/http/apiClient';
 import { portalClient } from './portalClient';
 import type { TenantSummaryDto, UserTenantResolutionDto } from '@/domain/entities/tenant';
 import type { FleetAMR } from '@/domain/entities/robot';
+
+const isValidTenantResolution = (data: unknown): data is UserTenantResolutionDto => {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    return false;
+  }
+  const obj = data as Record<string, unknown>;
+  return (
+    'tenantName' in obj ||
+    'tenantSlug' in obj ||
+    'tenantId' in obj ||
+    'isSuperAdmin' in obj ||
+    'role' in obj
+  );
+};
 
 export const tenantService = {
   resolveUserTenant: async (email?: string): Promise<UserTenantResolutionDto> => {
     try {
       const url = email ? `/tenant/resolve-user?email=${encodeURIComponent(email)}` : '/tenant/resolve-user';
       const res = await portalClient.get(url);
-      if (res.data) {
+      if (isValidTenantResolution(res.data)) {
         return res.data;
       }
     } catch (err) {
-      console.warn('Lỗi gọi API resolve-user tenant qua portalClient, thử gọi fallback cục bộ:', err);
-      try {
-        const fallbackUrl = email ? `/api/v1/tenant/resolve-user?email=${encodeURIComponent(email)}` : '/api/v1/tenant/resolve-user';
-        const fallbackRes = await axios.get(fallbackUrl, {
-          headers: {
-            'Content-Type': 'application/json',
-            ...(localStorage.getItem('authToken') ? { Authorization: `Bearer ${localStorage.getItem('authToken')}` } : {})
-          }
-        });
-        if (fallbackRes.data) {
-          return fallbackRes.data;
-        }
-      } catch (fallbackErr) {
-        console.warn('Lỗi gọi fallback resolve-user tenant:', fallbackErr);
-      }
+      console.warn('Lỗi gọi API resolve-user tenant qua portalClient, thử gọi fallback qua apiClient:', err);
     }
+
+    try {
+      const fallbackUrl = email ? `/v1/tenant/resolve-user?email=${encodeURIComponent(email)}` : '/v1/tenant/resolve-user';
+      const fallbackRes = await apiClient.get(fallbackUrl);
+      if (isValidTenantResolution(fallbackRes.data)) {
+        return fallbackRes.data;
+      }
+    } catch (fallbackErr) {
+      console.warn('Lỗi gọi fallback resolve-user tenant:', fallbackErr);
+    }
+
     return {
       isSuperAdmin: false,
       role: 'user',

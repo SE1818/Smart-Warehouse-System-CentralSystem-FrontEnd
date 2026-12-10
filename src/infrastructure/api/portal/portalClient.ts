@@ -16,9 +16,15 @@ export const resolvePortalBaseUrl = (): string => {
     }
   }
 
-  const envUrl = (import.meta.env.VITE_API_GATEWAY_URL || import.meta.env.VITE_API_BASE_URL || '').trim();
-  if (!envUrl) {
-    return '/api/v1';
+  let envUrl = (import.meta.env.VITE_API_GATEWAY_URL || import.meta.env.VITE_API_BASE_URL || '').trim();
+  if (
+    !envUrl ||
+    envUrl.includes('api-gateway') ||
+    envUrl.includes('triage-scarcity-prancing.ngrok-free.dev') ||
+    envUrl.includes('briar-snoring-submerge.ngrok-free.dev') ||
+    envUrl.includes('trycloudflare.com')
+  ) {
+    envUrl = 'https://stereo-gravity-humbly.ngrok-free.dev/api/v1';
   }
 
   const cleanUrl = envUrl.replace(/\/+$/, '');

@@ -20,6 +20,7 @@ import {
   fleetService,
   tableService,
   orderService,
+  tenantService,
   resolveEffectiveStoreId,
 } from '@/infrastructure/api/portal';
 import { robotService } from '@/infrastructure/api/robotApi';
@@ -899,25 +900,78 @@ export function useStaffKdsController() {
       try {
         let sub = "";
         let currentStore = "Nhà Hàng VORA";
+        let hasResolvedStoreName = false;
+        let isEdgeOverride = false;
+        let storedUser: Record<string, unknown> | null = null;
         const stored = localStorage.getItem("user");
         if (stored) {
-          const u = JSON.parse(stored);
-          if (u.subdomain) sub = u.subdomain;
-          if (u.restaurantName || u.storeName)
-            currentStore = fixMojibake(u.restaurantName || u.storeName);
+          try {
+            const parsed = JSON.parse(stored);
+            if (parsed && typeof parsed === "object") {
+              storedUser = parsed as Record<string, unknown>;
+              sub = String(storedUser.subdomain || storedUser.tenantSlug || "").trim();
+              const resolvedLocalStore =
+                storedUser.tenantName || storedUser.restaurantName || storedUser.storeName;
+              if (typeof resolvedLocalStore === "string" && resolvedLocalStore.trim()) {
+                currentStore = fixMojibake(resolvedLocalStore.trim());
+                hasResolvedStoreName = true;
+              }
+            }
+          } catch {
+            storedUser = null;
+          }
         }
 
         // 🛡️ Edge Node Alignment: If running on a physical Edge Node, enforce Edge Node's tenant identity
         try {
           const edgeInfo = await robotService.getEdgeNodeInfo();
           if (edgeInfo && edgeInfo.isEdgeNode && edgeInfo.subdomain) {
+            isEdgeOverride = true;
             sub = edgeInfo.subdomain;
             if (edgeInfo.restaurantName) {
-              currentStore = edgeInfo.restaurantName;
+              currentStore = fixMojibake(edgeInfo.restaurantName);
+              hasResolvedStoreName = true;
             }
           }
         } catch (e) {
           console.warn("[StaffKdsPage] Failed to load edge node info:", e);
+        }
+
+        // Hydrate tenant name & slug for existing logged-in sessions (e.g. after F5)
+        if (!isEdgeOverride && (!hasResolvedStoreName || !sub) && storedUser?.email) {
+          try {
+            const tenantInfo = await tenantService.resolveUserTenant(String(storedUser.email));
+            if (tenantInfo) {
+              const resolvedSlug = (tenantInfo.tenantSlug || tenantInfo.subdomain || "").trim();
+              if (!sub && resolvedSlug) {
+                sub = resolvedSlug;
+              }
+              if (!hasResolvedStoreName && tenantInfo.tenantName && tenantInfo.tenantName.trim()) {
+                currentStore = fixMojibake(tenantInfo.tenantName.trim());
+                hasResolvedStoreName = true;
+              }
+              if (resolvedSlug || tenantInfo.tenantName || tenantInfo.tenantId) {
+                const mergedUser = {
+                  ...storedUser,
+                  tenantId: storedUser.tenantId || tenantInfo.tenantId || "",
+                  subdomain: sub || storedUser.subdomain || "",
+                  tenantSlug: sub || storedUser.tenantSlug || "",
+                  tenantName:
+                    (hasResolvedStoreName ? currentStore : storedUser.tenantName) || "",
+                };
+                localStorage.setItem("user", JSON.stringify(mergedUser));
+                if (sub) {
+                  localStorage.setItem("TENANT_SUBDOMAIN", sub);
+                }
+              }
+            }
+          } catch (e) {
+            console.warn("[StaffKdsPage] Failed to hydrate user tenant info:", e);
+          }
+        }
+
+        if (!hasResolvedStoreName && sub) {
+          currentStore = sub;
         }
 
         setSubdomain(sub);

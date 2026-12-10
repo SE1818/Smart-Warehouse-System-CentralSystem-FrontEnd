@@ -185,6 +185,13 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
   // Zoom & Pan state
   const [zoom, setZoom] = useState<number>(1);
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const viewTransformRef = useRef<{ zoom: number; pan: { x: number; y: number } }>({
+    zoom: 1,
+    pan: { x: 0, y: 0 },
+  });
+  useEffect(() => {
+    viewTransformRef.current = { zoom, pan };
+  }, [zoom, pan]);
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const [dragStart, setDragStart] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
 
@@ -415,11 +422,45 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
     }
   };
 
-  const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
-    e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.15 : 0.87;
-    setZoom((prev) => Math.min(Math.max(prev * factor, 0.2), 5.0));
-  };
+  // Non-passive native wheel listener so zooming the map never scrolls the outer KDS page
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const handleNativeWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      if (e.deltaY === 0) return;
+
+      const { zoom: prevZoom, pan: prevPan } = viewTransformRef.current;
+      const factor = e.deltaY < 0 ? 1.15 : 0.87;
+      const nextZoom = Math.min(Math.max(prevZoom * factor, 0.2), 5.0);
+      if (nextZoom === prevZoom) return;
+
+      let nextPan = prevPan;
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const rect = canvas.getBoundingClientRect();
+        const cursorX = e.clientX - rect.left;
+        const cursorY = e.clientY - rect.top;
+        const scaleRatio = nextZoom / prevZoom;
+        nextPan = {
+          x: cursorX - (cursorX - prevPan.x) * scaleRatio,
+          y: cursorY - (cursorY - prevPan.y) * scaleRatio,
+        };
+      }
+
+      viewTransformRef.current = { zoom: nextZoom, pan: nextPan };
+      setZoom(nextZoom);
+      setPan(nextPan);
+    };
+
+    container.addEventListener('wheel', handleNativeWheel, { passive: false });
+    return () => {
+      container.removeEventListener('wheel', handleNativeWheel);
+    };
+  }, []);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
@@ -1413,7 +1454,7 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
       {/* Main Interactive Canvas Area */}
       <div
         ref={containerRef}
-        className={`relative flex-1 overflow-hidden flex items-center justify-center cursor-grab active:cursor-grabbing min-h-[420px] sm:min-h-[520px] lg:min-h-[580px] w-full ${mode === 'simplified' ? 'bg-slate-100/70' : 'bg-slate-950'
+        className={`relative flex-1 overflow-hidden overscroll-contain flex items-center justify-center cursor-grab active:cursor-grabbing min-h-[420px] sm:min-h-[520px] lg:min-h-[580px] w-full ${mode === 'simplified' ? 'bg-slate-100/70' : 'bg-slate-950'
           }`}
       >
         {mode === 'technical' && resolvedWaypoints.length === 0 && (
@@ -1432,7 +1473,6 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
           onMouseDown={handleMouseDown}
           onMouseMove={handleMouseMove}
           onMouseUp={handleMouseUp}
-          onWheel={handleWheel}
           onClick={handleClick}
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
