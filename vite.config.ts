@@ -17,7 +17,7 @@ export default defineConfig(({ mode }) => {
       restaurantNgrokPlugin({
         authtoken: env.NGROK_AUTHTOKEN,
         domain: env.NGROK_DOMAIN,
-        staffPath: '/staff/kds',
+        staffPath: '/staff',
         enabled: mode === 'development' && env.ENABLE_NGROK !== 'false',
       }),
       // Emit bundle-size report only on production builds

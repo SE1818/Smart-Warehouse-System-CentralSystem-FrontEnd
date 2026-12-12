@@ -1,29 +1,33 @@
 import axios from 'axios';
 import type { AxiosAdapter, AxiosResponse } from 'axios';
 import type { AuthResponse } from '@/domain/entities/auth';
+import { DEFAULT_CLOUD_GATEWAY_ORIGIN } from './endpoints';
 
 type AuthSession = AuthResponse;
 
+export { DEFAULT_CLOUD_GATEWAY_ORIGIN };
+
 export const resolveBaseUrl = (): string => {
-  // 1. Runtime override via localStorage for quick testing without redeploying
+  // 1. Runtime override via localStorage (dev only)
   if (typeof window !== 'undefined') {
     // When served from Docker port 3200 or local domain, use relative /api to utilize Nginx reverse proxy and eliminate CORS
     if (window.location.port === '3200' || window.location.hostname?.endsWith('.local')) {
       return '/api';
     }
 
-    const override = localStorage.getItem('API_BASE_URL')?.trim();
-    if (override) {
-      return override.replace(/\/+$/, '');
+    if (import.meta.env.DEV) {
+      const override = localStorage.getItem('API_BASE_URL')?.trim();
+      if (override) {
+        return override.replace(/\/+$/, '');
+      }
     }
   }
 
   // 2. Read environment variable
   let envUrl = (import.meta.env.VITE_API_BASE_URL || '').trim();
 
-  // If envUrl is empty, points to unresolvable docker host, or points to expired tunnels, default to stereo-gravity-humbly ngrok tunnel
-  if (!envUrl || envUrl.includes('api-gateway') || envUrl.includes('triage-scarcity-prancing.ngrok-free.dev') || envUrl.includes('briar-snoring-submerge.ngrok-free.dev') || envUrl.includes('trycloudflare.com')) {
-    envUrl = 'https://stereo-gravity-humbly.ngrok-free.dev/api';
+  if (!envUrl || envUrl.includes('api-gateway') || envUrl.includes('trycloudflare.com')) {
+    envUrl = `${DEFAULT_CLOUD_GATEWAY_ORIGIN}/api`;
   }
 
   const cleanUrl = envUrl.replace(/\/+$/, '');
@@ -45,8 +49,8 @@ export const resolveBaseUrl = (): string => {
 export const API_BASE_URL = resolveBaseUrl();
 
 export const resolveEdgeBaseUrl = (): string => {
-  // 1. Runtime override via localStorage
-  if (typeof window !== 'undefined') {
+  // 1. Runtime override via localStorage (dev only)
+  if (typeof window !== 'undefined' && import.meta.env.DEV) {
     const override = localStorage.getItem('EDGE_API_BASE_URL')?.trim();
     if (override) {
       return override.replace(/\/+$/, '');

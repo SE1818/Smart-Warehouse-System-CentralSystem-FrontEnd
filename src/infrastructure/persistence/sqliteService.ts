@@ -280,7 +280,8 @@ class SqliteService {
         void this.requestPersistentStorage();
 
         const SQL = await initSqlJs({
-          locateFile: (file: string) => `/${file}`,
+          // sql.js browser build requests sql-wasm-browser.wasm; map to the bundled /sql-wasm.wasm
+          locateFile: () => '/sql-wasm.wasm',
         });
 
         const savedBinary = await IndexedDbStorage.loadBinary();

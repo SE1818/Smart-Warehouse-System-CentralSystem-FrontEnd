@@ -41,6 +41,7 @@ import {
   formatTransferStatusLabel,
 } from '@/domain/services/transferFormattingService';
 import { usePagination } from '@/shared/hooks/usePagination';
+import { useArrivalChime } from '@/application/kds/useArrivalChime';
 
 export function useStaffKdsController() {
   // Store context
@@ -89,109 +90,28 @@ export function useStaffKdsController() {
   const [missionPhase, setMissionPhase] = useState<
     "idle" | "moving" | "arrived" | "returning"
   >("idle");
-  const lastChimedLegRef = React.useRef<string>("");
   const lastAssistedLegRef = React.useRef<string>("");
-  const audioCtxRef = React.useRef<AudioContext | null>(null);
-  const chimedTaskKeysRef = React.useRef<Set<string>>(new Set());
-  const [isChimeEnabled, setIsChimeEnabled] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem("kds_arrival_chime_enabled");
-      return saved === null ? true : saved === "true";
-    } catch {
-      return true;
-    }
-  });
-  const isChimeEnabledRef = React.useRef<boolean>(isChimeEnabled);
-  useEffect(() => {
-    isChimeEnabledRef.current = isChimeEnabled;
-  }, [isChimeEnabled]);
 
-  const ensureUnlockedAudioContext = React.useCallback((): AudioContext | null => {
-    try {
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AudioCtx) return null;
-      if (!audioCtxRef.current || audioCtxRef.current.state === "closed") {
-        audioCtxRef.current = new AudioCtx();
-      }
-      if (audioCtxRef.current.state === "suspended") {
-        void audioCtxRef.current.resume().catch(() => {});
-      }
-      return audioCtxRef.current;
-    } catch {
-      return null;
-    }
-  }, []);
-
-  // Unlock singleton AudioContext on first user touch/click on mobile tablets
-  useEffect(() => {
-    const unlock = () => {
-      ensureUnlockedAudioContext();
-    };
-    window.addEventListener("pointerdown", unlock, { passive: true });
-    window.addEventListener("touchstart", unlock, { passive: true });
-    window.addEventListener("keydown", unlock, { passive: true });
-    return () => {
-      window.removeEventListener("pointerdown", unlock);
-      window.removeEventListener("touchstart", unlock);
-      window.removeEventListener("keydown", unlock);
-      if (audioCtxRef.current && audioCtxRef.current.state !== "closed") {
-        void audioCtxRef.current.close().catch(() => {});
-      }
-      audioCtxRef.current = null;
-    };
-  }, [ensureUnlockedAudioContext]);
-
-  const playStationArrivalChime = React.useCallback(
-    (dedupeKey?: string): boolean => {
-      if (!isChimeEnabledRef.current) return false;
-      const normKey = dedupeKey ? normalizeTaskKey(dedupeKey) : "";
-      if (normKey) {
-        if (chimedTaskKeysRef.current.has(normKey)) return false;
-        chimedTaskKeysRef.current.add(normKey);
-        if (chimedTaskKeysRef.current.size > 50) {
-          const first = chimedTaskKeysRef.current.values().next().value;
-          if (first) chimedTaskKeysRef.current.delete(first);
-        }
-      }
-
-      try {
-        const ctx = ensureUnlockedAudioContext();
-        if (!ctx) return false;
-        const scheduleTone = () => {
-          const now = ctx.currentTime;
-          [587.33, 880].forEach((freq, idx) => {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = "sine";
-            osc.frequency.setValueAtTime(freq, now + idx * 0.14);
-            gain.gain.setValueAtTime(0.12, now + idx * 0.14);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.25);
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.onended = () => {
-              osc.disconnect();
-              gain.disconnect();
-            };
-            osc.start(now + idx * 0.14);
-            osc.stop(now + idx * 0.14 + 0.26);
-          });
-        };
-
-        if (ctx.state === "suspended") {
-          void ctx.resume().then(scheduleTone).catch(() => {});
-        } else {
-          scheduleTone();
-        }
-        return true;
-      } catch {
-        // Ignore audio autoplay restriction in headless browsers
-        return false;
-      }
+  const [toasts, setToasts] = useState<
+    { id: number; message: string; type: "success" | "info" }[]
+  >([]);
+  const showToast = React.useCallback(
+    (message: string, type: "success" | "info" = "success") => {
+      const id = Date.now();
+      setToasts((prev) => [...prev, { id, message, type }]);
+      setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, 3500);
     },
-    [ensureUnlockedAudioContext],
+    [],
   );
+
+  const {
+    isChimeEnabled,
+    lastChimedLegRef,
+    playStationArrivalChime,
+    handleToggleChime,
+  } = useArrivalChime(showToast);
 
   // Active Multi-Table Sequence Mission (Realtime Tracking & Dual Confirmation)
   const [activeSequence, setActiveSequence] = useState<{
@@ -459,16 +379,6 @@ export function useStaffKdsController() {
     robot: string;
     time: string;
   } | null>(null);
-  const [toasts, setToasts] = useState<
-    { id: number; message: string; type: "success" | "info" }[]
-  >([]);
-  const showToast = (message: string, type: "success" | "info" = "success") => {
-    const id = Date.now();
-    setToasts((prev) => [...prev, { id, message, type }]);
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3500);
-  };
 
   // Robot Fleet State - Loaded from RobotService API
   const [robots, setRobots] = useState<RobotFleetItem[]>([]);
@@ -500,25 +410,6 @@ export function useStaffKdsController() {
       }
     };
   }, []);
-
-  const handleToggleChime = React.useCallback(() => {
-    setIsChimeEnabled((prev) => {
-      const next = !prev;
-      isChimeEnabledRef.current = next;
-      try {
-        localStorage.setItem("kds_arrival_chime_enabled", String(next));
-      } catch {
-        // ignore storage restrictions
-      }
-      if (next) {
-        ensureUnlockedAudioContext();
-        showToast("Đã bật chuông báo khi AMR cập trạm bàn.", "success");
-      } else {
-        showToast("Đã tắt chuông báo khi AMR cập trạm bàn.", "info");
-      }
-      return next;
-    });
-  }, [ensureUnlockedAudioContext]);
 
   // Subscribe to SignalR AssistedDropoffArrived, TaskStatusUpdated & RobotStatusUpdated events
   useEffect(() => {

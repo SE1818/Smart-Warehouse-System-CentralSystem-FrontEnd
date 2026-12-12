@@ -1,6 +1,7 @@
 import axios from 'axios';
 
 import { refreshAccessToken } from '@/infrastructure/http/apiClient';
+import { DEFAULT_CLOUD_GATEWAY_ORIGIN } from '@/infrastructure/http/endpoints';
 
 export const resolvePortalBaseUrl = (): string => {
   if (typeof window !== 'undefined') {
@@ -9,22 +10,18 @@ export const resolvePortalBaseUrl = (): string => {
       return '/api/v1';
     }
 
-    const override = localStorage.getItem('API_GATEWAY_URL')?.trim() || localStorage.getItem('API_BASE_URL')?.trim();
-    if (override) {
-      const clean = override.replace(/\/+$/, '');
-      return clean.endsWith('/api') ? `${clean}/v1` : clean.endsWith('/api/v1') ? clean : `${clean}/v1`;
+    if (import.meta.env.DEV) {
+      const override = localStorage.getItem('API_GATEWAY_URL')?.trim() || localStorage.getItem('API_BASE_URL')?.trim();
+      if (override) {
+        const clean = override.replace(/\/+$/, '');
+        return clean.endsWith('/api') ? `${clean}/v1` : clean.endsWith('/api/v1') ? clean : `${clean}/v1`;
+      }
     }
   }
 
   let envUrl = (import.meta.env.VITE_API_GATEWAY_URL || import.meta.env.VITE_API_BASE_URL || '').trim();
-  if (
-    !envUrl ||
-    envUrl.includes('api-gateway') ||
-    envUrl.includes('triage-scarcity-prancing.ngrok-free.dev') ||
-    envUrl.includes('briar-snoring-submerge.ngrok-free.dev') ||
-    envUrl.includes('trycloudflare.com')
-  ) {
-    envUrl = 'https://stereo-gravity-humbly.ngrok-free.dev/api/v1';
+  if (!envUrl || envUrl.includes('api-gateway') || envUrl.includes('trycloudflare.com')) {
+    envUrl = `${DEFAULT_CLOUD_GATEWAY_ORIGIN}/api/v1`;
   }
 
   const cleanUrl = envUrl.replace(/\/+$/, '');

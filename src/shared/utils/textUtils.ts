@@ -31,11 +31,7 @@ export function decodeJwtPayload(token: string): any {
 export function fixMojibake(str: string): string {
   if (!str) return str;
 
-  let cleaned = str
-    .replace(/LÃº/g, 'Lê')
-    .replace(/LÃª/g, 'Lê')
-    .replace(/Tuáº¥n/g, 'Tuấn')
-    .replace(/Khoa/g, 'Khoa');
+  let cleaned = str;
 
   try {
     if (/[\u00C0-\u00FF]/.test(cleaned)) {
