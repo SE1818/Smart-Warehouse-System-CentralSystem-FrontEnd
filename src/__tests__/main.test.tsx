@@ -5,9 +5,14 @@ import { createRoot } from 'react-dom/client';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { renderToString } from 'react-dom/server';
 
+const mockRender = vi.fn();
+vi.mock('react-dom/client', () => ({
+  createRoot: vi.fn(() => ({ render: mockRender })),
+}));
+
 // main inputs
 import App from '../App';
-import { queryClient } from '../services/queryClient';
+import { queryClient } from '../infrastructure/http/queryClient';
 
 function Root() {
   return (
@@ -21,6 +26,7 @@ function Root() {
 
 describe('main.tsx integration', () => {
   let container: HTMLDivElement;
+  const originalFetch = window.fetch;
 
   beforeEach(() => {
     localStorage.clear();
@@ -34,11 +40,24 @@ describe('main.tsx integration', () => {
   });
 
   afterEach(() => {
+    window.fetch = originalFetch;
     document.body.removeChild(container);
     vi.clearAllMocks();
   });
 
-  it('renders Root with StrictMode and QueryClientProvider', () => {
+  it('renders Root with StrictMode and QueryClientProvider', async () => {
+    const fetchSpy = vi.fn().mockResolvedValue(new Response('ok'));
+    window.fetch = fetchSpy as unknown as typeof window.fetch;
+    vi.resetModules();
+    await import('../main');
+
+    expect(createRoot).toHaveBeenCalledWith(container);
+    expect(mockRender).toHaveBeenCalledTimes(1);
+
+    await window.fetch('/api/health');
+    const [, init] = fetchSpy.mock.calls[0];
+    expect((init.headers as Headers).get('ngrok-skip-browser-warning')).toBe('true');
+
     // Render synchronously to exercise StrictMode + QueryClientProvider paths
     const html = renderToString(<Root />);
     expect(html).toBeTruthy();

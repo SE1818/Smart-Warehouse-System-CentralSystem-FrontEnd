@@ -1,79 +1,53 @@
-# SmartWarehouse Central System - Frontend
+# VORA Central System — FrontEnd
 
-React-based frontend application for the SmartWarehouse Central System microservice.
+Web application for the **VORA (Virtual Operations for Restaurant Assistance)** platform, providing real-time kitchen dispatch, dining table operations, and AMR robot fleet monitoring for restaurant staff and technicians.
 
-## Features
+## Overview
 
-- **Audit Log Viewer**: View and filter system activity logs
-  - Filter by date range, activity type, severity, and search keywords
-  - View detailed log information including old/new values
-  - Real-time statistics dashboard
-
-- **Warehouse Metrics Dashboard**: Monitor warehouse performance metrics
-  - Temperature, humidity, pressure, light level monitoring
-  - Power consumption and inventory tracking
-  - Multi-warehouse support
+- **Staff KDS (`/staff`)**: Kitchen dispatch console for managing dining tables, robot delivery missions, real-time 2D floor map tracking, and drop-off station assignments.
+- **Technical Console (`/technical`, `/robot-monitor`)**: Operational dashboard for monitoring AMR fleet status, managing floor maps & stations, maintenance controls, and edge logs.
+- **Authentication (`/login`)**: Role-based access control for Staff, Technician, and SuperAdmin accounts.
 
 ## Tech Stack
 
-- **React 19** with TypeScript
-- **Vite** for fast development and building
-- **React Router** for navigation
-- **Axios** for API calls
+- **React 19** + **TypeScript** + **Vite**
+- **Tailwind CSS** + **Lucide React**
+- **React Router** + **Zustand** + **TanStack React Query**
+- **Axios** + **SignalR** + **sql.js**
+- **Vitest** + **ESLint**
+
+## Project Structure (Clean Architecture)
+
+```text
+src/
+├── domain/          # Core entities, domain services, and gateway interfaces
+├── infrastructure/  # HTTP clients, API gateways, SignalR, SQLite, and audio adapters
+├── application/     # Use-case controllers, state stores, and auth contexts
+├── presentation/    # Reusable UI components and feature pages (auth, kds, technical)
+├── shared/          # Generic hooks and utilities
+├── App.tsx          # Composition root & routing
+└── main.tsx         # Application entry point
+```
 
 ## Getting Started
-
-### Prerequisites
-
-- Node.js 18+ 
-- npm or yarn
-
-### Installation
 
 1. Install dependencies:
    ```bash
    npm install
    ```
-
-2. Create a `.env` file:
-   ```
+2. Configure `.env`:
+   ```env
    VITE_API_BASE_URL=http://localhost:5000/api
    ```
-
-3. Start the development server:
+3. Start development server:
    ```bash
    npm run dev
    ```
 
-4. Open your browser to `http://localhost:5173`
+## Scripts
 
-## Available Scripts
-
-- `npm run dev` - Start development server
-- `npm run build` - Build for production
-- `npm run preview` - Preview production build
-- `npm run lint` - Run ESLint
-
-## Project Structure
-
-```
-src/
-├── components/logs/      # Log-related components
-├── pages/               # Page components
-├── services/            # API services
-├── types/               # TypeScript types
-├── App.tsx              # Main app with routing
-└── main.tsx             # Entry point
-```
-
-## API Endpoints
-
-### Audit Logs
-- `GET /api/admin/audit-logs` - Get logs with filters
-- `GET /api/admin/audit-logs/user/{userId}` - Get user logs
-- `GET /api/admin/audit-logs/entity/{entityType}` - Get entity logs
-
-### Warehouse Metrics
-- `GET /api/admin/metrics/warehouse/{warehouseId}` - Get warehouse metrics
-- `GET /api/admin/metrics/type/{metricType}` - Get metrics by type
-- `GET /api/admin/metrics/latest/{warehouseId}/{metricType}` - Get latest metric
+- `npm run dev` — Start development server
+- `npm run lint` — Run ESLint
+- `npm run test` — Run Vitest test suite
+- `npm run build` — Type-check and build for production
+- `npm run preview` — Preview production build

@@ -4,18 +4,18 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import './App.css';
-import { queryClient } from './services/queryClient';
+import { queryClient } from './infrastructure/http/queryClient';
 
 // Auth pages
-const LoginPage = lazy(() => import('./pages/auth/LoginPage').then(m => ({ default: m.LoginPage })));
-const ForgotPasswordPage = lazy(() => import('./pages/auth/ForgotPasswordPage').then(m => ({ default: m.ForgotPasswordPage })));
-const ResetPasswordPage = lazy(() => import('./pages/auth/ResetPasswordPage').then(m => ({ default: m.ResetPasswordPage })));
+const LoginPage = lazy(() => import('./presentation/features/auth/pages/LoginPage').then(m => ({ default: m.LoginPage })));
+const ForgotPasswordPage = lazy(() => import('./presentation/features/auth/pages/ForgotPasswordPage').then(m => ({ default: m.ForgotPasswordPage })));
+const ResetPasswordPage = lazy(() => import('./presentation/features/auth/pages/ResetPasswordPage').then(m => ({ default: m.ResetPasswordPage })));
 // Technical Engineer & Staff KDS pages
-const AdminTechnicalPage = lazy(() => import('./pages/technical/AdminTechnicalPage').then(m => ({ default: m.AdminTechnicalPage })));
-const StaffKdsPage = lazy(() => import('./pages/staff/StaffKdsPage').then(m => ({ default: m.StaffKdsPage })));
-const RobotMonitorPage = lazy(() => import('./pages/technical/RobotMonitorPage').then(m => ({ default: m.RobotMonitorPage })));
-import { ProtectedRoute } from './components/auth/ProtectedRoute';
-import { BanRealtimeGuard } from './hooks/useBanRealtimeGuard';
+const AdminTechnicalPage = lazy(() => import('./presentation/features/technical/pages/AdminTechnicalPage').then(m => ({ default: m.AdminTechnicalPage })));
+const StaffKdsPage = lazy(() => import('./presentation/features/kds/pages/StaffKdsPage').then(m => ({ default: m.StaffKdsPage })));
+const RobotMonitorPage = lazy(() => import('./presentation/features/technical/pages/RobotMonitorPage').then(m => ({ default: m.RobotMonitorPage })));
+import { ProtectedRoute } from './presentation/components/auth/ProtectedRoute';
+import { BanRealtimeGuard } from './application/auth/useBanRealtimeGuard';
 import { ShieldAlert } from 'lucide-react';
 
 
