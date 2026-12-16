@@ -623,10 +623,11 @@ export function useStaffKdsController() {
       }
     };
 
-    // WF-05 v1.2: Sync TABLE_ARRIVED (capture arrivalToken) & TABLE_DELIVERED (Physical DONE + Web CONFIRM_DONE, single-completion idempotency)
+    // WF-05 v1.2: Sync TABLE_ARRIVED / ARRIVED_AT_TABLE (capture arrivalToken) & TABLE_DELIVERED (Physical DONE + Web CONFIRM_DONE, single-completion idempotency)
     const handleRobotHardwareEvent = (payload: any) => {
       const eventName = String(payload?.eventName || payload?.event || "").toUpperCase();
-      if (eventName !== "TABLE_ARRIVED" && eventName !== "TABLE_DELIVERED") return;
+      const isArrivalEvent = eventName === "TABLE_ARRIVED" || eventName === "ARRIVED_AT_TABLE";
+      if (!isArrivalEvent && eventName !== "TABLE_DELIVERED") return;
       let parsedBody: any = {};
       try {
         if (typeof payload?.payload === "string") parsedBody = JSON.parse(payload.payload);
@@ -638,7 +639,7 @@ export function useStaffKdsController() {
       const tableId = String(parsedBody?.tableId || payload?.tableId || "");
       const arrivalToken = String(parsedBody?.arrivalToken || payload?.arrivalToken || "");
 
-      if (eventName === "TABLE_ARRIVED") {
+      if (isArrivalEvent) {
         setActiveSequence((prev) => {
           if (!prev) return prev;
           const updatedLegs = prev.legs.map((leg, idx) => {
