@@ -22,7 +22,7 @@ export const authService = {
     await apiClient.post('/auth/logout', { refreshToken: refreshToken ?? '' });
   },
   async getProfile(): Promise<User> {
-    const res = await apiClient.get('/auth/profile');
+    const res = await apiClient.get('/account/me');
     return res.data;
   },
   async forgotPassword(data: ForgotPasswordRequest): Promise<{ message: string }> {
