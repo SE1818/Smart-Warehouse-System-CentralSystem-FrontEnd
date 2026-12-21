@@ -1,9 +1,23 @@
 import React from "react";
-import { CheckCircle2, RotateCcw, AlertTriangle, Layers, Navigation, Radio, XCircle, SkipForward } from "lucide-react";
-import { formatTransferStatusLabel, formatCommandTypeLabel, formatCommandStatusLabel } from "@/domain/services/transferFormattingService";
+import {
+  CheckCircle2,
+  RotateCcw,
+  Pause,
+  Play,
+  Navigation,
+  X,
+  SkipForward,
+} from "lucide-react";
+import {
+  formatTransferStatusLabel,
+  formatCommandTypeLabel,
+  formatCommandStatusLabel,
+} from "@/domain/services/transferFormattingService";
 import type { StaffKdsController } from "@/application/kds/useStaffKdsController";
 
-export const KdsActiveMissionMonitor: React.FC<{ ctrl: StaffKdsController }> = ({ ctrl }) => {
+export const KdsActiveMissionMonitor: React.FC<{ ctrl: StaffKdsController }> = ({
+  ctrl,
+}) => {
   const {
     missionPhase,
     activeSequence,
@@ -18,465 +32,354 @@ export const KdsActiveMissionMonitor: React.FC<{ ctrl: StaffKdsController }> = (
     handleDeferCurrentStop,
     handleOpenAbortModal,
   } = ctrl;
+
+  if (!activeSequence) return null;
+
+  const currentLeg = activeSequence.legs[activeSequence.currentLegIndex];
+  const nextLeg = activeSequence.legs[activeSequence.currentLegIndex + 1];
+  const currentCargoLevel = currentLeg?.cargoLevel ?? 1;
+  const hasRemainingStop =
+    activeSequence.currentLegIndex < activeSequence.legs.length - 1;
+
   return (
-    <>
-          {/* ACTIVE MULTI-TABLE 2-TRAY MISSION MONITOR */}
-          {activeSequence && (
-            <div className="bg-slate-900 text-white rounded-2xl p-4 sm:p-5 shadow-2xl border-2 border-blue-500 space-y-4 animate-in fade-in zoom-in-95 duration-200 relative overflow-hidden">
-              {/* Ambient High-Tech Glow */}
-              <div className="absolute -top-16 -right-16 w-48 h-48 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
-              <div className="absolute -bottom-16 -left-16 w-48 h-48 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
-              {/* Mission Telemetry Top Header */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-white/10 gap-2 relative z-10">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-blue-500/20 border border-blue-400/40 flex items-center justify-center shadow-inner shrink-0">
-                    <Navigation className="w-4 h-4 text-cyan-300 animate-spin-slow" />
-                  </div>
-                  <div>
-                    <div className="text-xs font-black tracking-tight flex items-center gap-2">
-                      <span className="text-cyan-200">
-                        Lệnh Điều Phối Đang Thực Hiện
-                      </span>
-                      <span className="font-mono text-xs font-bold bg-blue-500/30 text-cyan-300 px-2 py-0.5 rounded border border-blue-400/30">
-                        {activeSequence.sequenceId}
-                      </span>
-                    </div>
-                    <div className="text-xs text-slate-300 flex items-center gap-2 mt-0.5">
-                      <span>
-                        Robot:{" "}
-                        <strong className="text-white font-mono">
-                          {activeSequence.robotCode}
-                        </strong>{" "}
-                        ({activeSequence.robotName})
-                      </span>
-                      <span className="text-slate-500">•</span>
-                      <span>
-                        Bắt đầu:{" "}
-                        <strong className="text-slate-200 font-mono">
-                          {activeSequence.startTime}
-                        </strong>
-                      </span>
-                    </div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span
-                    className={`text-[11px] font-mono font-bold px-3 py-1 rounded-full border shadow-2xs ${
-                      activeSequence.status === "completed"
-                        ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/40"
-                        : missionPhase === "arrived"
-                          ? "bg-amber-500/20 text-amber-300 border-amber-400/40"
-                          : "bg-blue-500/25 text-cyan-200 border-cyan-400/40"
-                    }`}
-                  >
-                    {activeSequence.status === "completed"
-                      ? missionPhase === "returning"
-                        ? "Đang quay về Bếp..."
-                        : "Hoàn tất toàn chuỗi"
-                      : missionPhase === "arrived"
-                        ? `Chờ lấy món: Chặng ${activeSequence.currentLegIndex + 1}/${activeSequence.legs.length}`
-                        : `Đang giao: Chặng ${activeSequence.currentLegIndex + 1}/${activeSequence.legs.length}`}
-                  </span>
-                </div>
-              </div>
-              {/* Dynamic Visual Sequence Stepper with Realtime Indicators */}
-              <div className="relative z-10">
-                <div className={`grid gap-2 text-center ${
-                  activeSequence.legs.length === 1 ? "grid-cols-3" : "grid-cols-4"
-                }`}>
-                  {/* Step 1: Central Kitchen */}
-                  <div className="p-2.5 rounded-xl bg-emerald-500/20 border border-emerald-500/40 shadow-inner flex flex-col justify-between">
-                    <div>
-                      <div className="text-[11px] text-emerald-300/80 font-mono font-bold uppercase">
-                        Khởi hành
-                      </div>
-                      <div className="text-xs font-black text-emerald-300 mt-0.5">
-                        Bếp Trung Tâm
-                      </div>
-                    </div>
-                    <div className="text-xs text-emerald-400 font-mono mt-1 font-bold">
-                      Đã xuất phát
-                    </div>
-                  </div>
+    <div className="bg-white text-slate-900 rounded-[10px] p-3.5 border border-slate-300 space-y-3">
+      {/* Header */}
+      <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-100">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                activeSequence.status === "completed"
+                  ? "bg-emerald-600"
+                  : missionPhase === "arrived"
+                    ? "bg-amber-600"
+                    : "bg-[#0062FF]"
+              }`}
+            />
+            <span className="text-[13px] font-semibold text-slate-900">
+              Lệnh Điều Phối Đang Thực Hiện
+            </span>
+            <span className="font-mono text-[11px] font-medium text-slate-500">
+              {activeSequence.sequenceId}
+            </span>
+          </div>
+          <div className="text-[11px] text-slate-500 mt-0.5 flex flex-wrap items-center gap-1.5">
+            <span className="font-mono text-slate-700 font-medium">
+              {activeSequence.robotCode}
+            </span>
+            <span>({activeSequence.robotName})</span>
+            <span className="text-slate-300">·</span>
+            <span>Bắt đầu {activeSequence.startTime}</span>
+          </div>
+        </div>
 
-                  {/* Dynamic Leg Steps */}
-                  {activeSequence.legs.map((leg, idx) => {
-                    const isCompleted = leg.status === "completed";
-                    const isCurrent = activeSequence.currentLegIndex === idx && activeSequence.status === "in_progress";
-                    return (
-                      <div
-                        key={leg.taskId || idx}
-                        className={`p-2.5 rounded-xl border transition-all flex flex-col justify-between ${
-                          isCompleted
-                            ? "bg-emerald-500/20 border-emerald-500/40"
-                            : isCurrent
-                              ? missionPhase === "arrived"
-                                ? "bg-amber-500/25 border-amber-400 ring-2 ring-amber-400/40 shadow-lg shadow-amber-500/20"
-                                : "bg-blue-600/40 border-cyan-400 ring-2 ring-cyan-400/40 shadow-lg shadow-blue-500/20"
-                              : "bg-white/5 border-white/10 opacity-60"
-                        }`}
-                      >
-                        <div>
-                          <div className="text-[11px] text-cyan-200/80 font-mono font-bold uppercase">
-                            Khay {leg.cargoLevel} (Tầng {leg.cargoLevel})
-                          </div>
-                          <div className="text-xs font-black text-white mt-0.5">
-                            {leg.tableNo}
-                          </div>
-                        </div>
-                        <div>
-                          <div
-                            className={`text-xs font-mono mt-1 ${
-                              isCompleted
-                                ? "text-emerald-400 font-bold"
-                                : isCurrent
-                                  ? missionPhase === "arrived"
-                                    ? "text-amber-300 font-extrabold"
-                                    : "text-cyan-300 font-extrabold"
-                                  : "text-slate-400"
-                            }`}
-                          >
-                            {isCompleted
-                              ? "Đã lấy món"
-                              : isCurrent
-                                ? missionPhase === "arrived"
-                                  ? "Đang chờ lấy món!"
-                                  : "Đang di chuyển tới bàn..."
-                                : `Chờ chặng ${idx + 1}`}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
+        <span
+          className={`shrink-0 whitespace-nowrap text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md ${
+            activeSequence.status === "completed"
+              ? "bg-emerald-50 text-emerald-700"
+              : missionPhase === "arrived"
+                ? "bg-amber-50 text-amber-700"
+                : "bg-blue-50 text-[#0062FF]"
+          }`}
+        >
+          {activeSequence.status === "completed"
+            ? missionPhase === "returning"
+              ? "Đang quay về bếp"
+              : "Hoàn tất toàn chuỗi"
+            : missionPhase === "arrived"
+              ? `Chờ lấy món: Chặng ${activeSequence.currentLegIndex + 1}/${activeSequence.legs.length}`
+              : `Đang giao: Chặng ${activeSequence.currentLegIndex + 1}/${activeSequence.legs.length}`}
+        </span>
+      </div>
 
-                  {/* Final Step: Back to Central Kitchen */}
-                  <div
-                    className={`p-2.5 rounded-xl border transition-all flex flex-col justify-between ${
-                      activeSequence.status === "completed"
-                        ? missionPhase === "returning"
-                          ? "bg-cyan-500/20 border-cyan-400/50 ring-1 ring-cyan-400/40"
-                          : "bg-emerald-500/20 border-emerald-500/40"
-                        : "bg-white/5 border-white/10 opacity-60"
-                    }`}
-                  >
-                    <div>
-                      <div className="text-[11px] text-slate-400 font-mono font-bold uppercase">
-                        Trạm Cuối
-                      </div>
-                      <div className="text-xs font-black text-white mt-0.5">
-                        Về Bếp
-                      </div>
-                    </div>
-                    <div className="text-xs font-mono mt-1 text-slate-300">
-                      {activeSequence.status === "completed"
-                        ? missionPhase === "returning"
-                          ? "Đang về trạm bếp..."
-                          : "Đã về trạm bếp"
-                        : "Tự động quay về"}
-                    </div>
-                  </div>
+      {/* Flat Stepper */}
+      <div
+        className={`grid gap-1.5 ${
+          activeSequence.legs.length === 1 ? "grid-cols-3" : "grid-cols-4"
+        }`}
+      >
+        <div className="p-2 rounded-lg bg-slate-50 border border-slate-200 flex flex-col justify-between">
+          <div>
+            <div className="text-[10px] text-slate-500 font-medium">Khởi hành</div>
+            <div className="text-xs font-semibold text-slate-900 mt-0.5 truncate">
+              Bếp chính
+            </div>
+          </div>
+          <div className="text-[10px] text-emerald-700 font-medium mt-1">
+            Đã đi
+          </div>
+        </div>
+
+        {activeSequence.legs.map((leg, idx) => {
+          const isCompleted = leg.status === "completed";
+          const isCurrent =
+            activeSequence.currentLegIndex === idx &&
+            activeSequence.status === "in_progress";
+          return (
+            <div
+              key={leg.taskId || idx}
+              className={`p-2 rounded-lg border flex flex-col justify-between ${
+                isCurrent
+                  ? missionPhase === "arrived"
+                    ? "bg-amber-50/70 border-amber-500"
+                    : "bg-[#F5F9FF] border-[#0062FF]"
+                  : "bg-slate-50 border-slate-200"
+              }`}
+            >
+              <div>
+                <div className="text-[10px] text-slate-500 font-medium truncate">
+                  Khay {leg.cargoLevel}
+                </div>
+                <div className="text-xs font-semibold text-slate-900 mt-0.5 truncate">
+                  {leg.tableNo}
                 </div>
               </div>
+              <div
+                className={`text-[10px] font-medium mt-1 truncate ${
+                  isCompleted
+                    ? "text-emerald-700"
+                    : isCurrent
+                      ? missionPhase === "arrived"
+                        ? "text-amber-700"
+                        : "text-[#0062FF]"
+                      : "text-slate-500"
+                }`}
+              >
+                {isCompleted
+                  ? "Đã lấy món"
+                  : isCurrent
+                    ? missionPhase === "arrived"
+                      ? "Chờ lấy món"
+                      : "Đang tới"
+                    : `Chờ chặng ${idx + 1}`}
+              </div>
+            </div>
+          );
+        })}
 
-              {/* SINGLE CONFIRMATION & TRANSFER LIFECYCLE TERMINAL */}
-              {activeSequence.status === "in_progress" ? (
-                <div className="p-4 rounded-xl bg-gradient-to-b from-blue-950/70 to-slate-900/95 border border-cyan-500/40 space-y-3.5 relative z-10 shadow-xl">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 pb-2 border-b border-white/10">
-                    <span className="flex items-center gap-2 text-xs font-black text-cyan-300 tracking-wide">
-                      <Radio className="w-4 h-4 text-cyan-400" />
-                      <span>
-                        {missionPhase === "arrived"
-                          ? "Xác Nhận Đã Lấy Món Tại Bàn"
-                          : "Tiến Trình Điều Phối & Di Chuyển Tự Động"}
-                      </span>
-                    </span>
-                    <span
-                      className={`text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full border flex items-center gap-1 ${
-                        missionPhase === "arrived"
-                          ? "text-amber-300 bg-amber-500/20 border-amber-400/40"
-                          : "text-cyan-200 bg-blue-500/25 border-cyan-400/40"
-                      }`}
-                    >
-                      <span>{missionPhase === "arrived" ? "Đang Chờ Lấy Tại:" : "Đang Di Chuyển Tới:"}</span>
-                      <strong className="text-white">
-                        {activeSequence.legs[activeSequence.currentLegIndex]?.tableNo || activeSequence.legs[0]?.tableNo}
-                      </strong>
-                    </span>
-                  </div>
+        <div
+          className={`p-2 rounded-lg border flex flex-col justify-between ${
+            activeSequence.status === "completed"
+              ? "bg-emerald-50/60 border-emerald-400"
+              : "bg-slate-50 border-slate-200"
+          }`}
+        >
+          <div>
+            <div className="text-[10px] text-slate-500 font-medium">Trạm cuối</div>
+            <div className="text-xs font-semibold text-slate-900 mt-0.5 truncate">
+              Về bếp
+            </div>
+          </div>
+          <div
+            className={`text-[10px] font-medium mt-1 truncate ${
+              activeSequence.status === "completed"
+                ? "text-emerald-700"
+                : "text-slate-500"
+            }`}
+          >
+            {activeSequence.status === "completed"
+              ? missionPhase === "returning"
+                ? "Đang về bếp"
+                : "Đã về bếp"
+              : "Tự động"}
+          </div>
+        </div>
+      </div>
 
-                  {/* Live 5-Stage SQLite Transfer Lifecycle Strip */}
-                  {(() => {
-                    const reqSt = (liveTaskAudit?.request?.status || (missionPhase === "arrived" ? "arrived" : "in_transit")).toLowerCase();
-                    const cmdItem = liveTaskAudit?.commands?.[0];
-                    const cmdSt = (cmdItem?.status || (missionPhase === "arrived" ? "executed" : "executing")).toLowerCase();
-                    const respCount = liveTaskAudit?.responses?.length ?? 1;
-                    const latestResp = liveTaskAudit?.responses?.[0];
-                    const logSt = (liveTaskAudit?.transferLog?.statusResult || reqSt).toLowerCase();
-
-                    return (
-                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 text-xs font-mono">
-                        <div className="p-2 rounded-lg bg-emerald-500/15 border border-emerald-400/30">
-                          <div className="text-[11px] text-emerald-300 font-bold uppercase">1. Yêu cầu &amp; Trạng thái</div>
-                          <div className="text-white font-extrabold truncate mt-0.5">{formatTransferStatusLabel(reqSt)}</div>
-                          <div className="text-xs text-slate-300 truncate">
-                            {liveTaskAudit?.statusHistory?.length ?? 2} mốc lịch sử
-                          </div>
-                        </div>
-
-                        <div
-                          className={`p-2 rounded-lg border ${
-                            cmdSt === "executed"
-                              ? "bg-emerald-500/15 border-emerald-400/30"
-                              : "bg-blue-500/20 border-cyan-400/40"
-                          }`}
-                        >
-                          <div className="text-[11px] text-cyan-300 font-bold uppercase">2. Lệnh &amp; Thực thi</div>
-                          <div className="text-white font-extrabold truncate mt-0.5">
-                            {formatCommandTypeLabel(cmdItem?.commandType)}
-                          </div>
-                          <div className="text-xs text-slate-300 truncate">Lệnh: {formatCommandStatusLabel(cmdSt)}</div>
-                        </div>
-
-                        <div className="p-2 rounded-lg bg-emerald-500/15 border border-emerald-400/30">
-                          <div className="text-[11px] text-emerald-300 font-bold uppercase">3. Phản hồi Robot</div>
-                          <div className="text-white font-extrabold truncate mt-0.5">
-                            {formatTransferStatusLabel(latestResp?.status || (missionPhase === "arrived" ? "arrived" : "in_transit"))}
-                          </div>
-                          <div className="text-xs text-slate-300 truncate">
-                            {respCount} lượt{latestResp?.currentX != null ? ` (${latestResp.currentX},${latestResp.currentY})` : ""}
-                          </div>
-                        </div>
-
-                        <div
-                          className={`p-2 rounded-lg border ${
-                            missionPhase === "arrived"
-                              ? "bg-amber-500/15 border-amber-400/40"
-                              : "bg-blue-500/20 border-cyan-400/40"
-                          }`}
-                        >
-                          <div className="text-[11px] text-cyan-300 font-bold uppercase">4. Nhật ký giao món</div>
-                          <div className="text-white font-extrabold truncate mt-0.5">{formatTransferStatusLabel(logSt)}</div>
-                          <div className="text-xs text-slate-300 truncate">Nhật ký hành trình</div>
-                        </div>
-
-                        <div
-                          className={`p-2 rounded-lg border col-span-2 sm:col-span-1 ${
-                            missionPhase === "arrived"
-                              ? "bg-amber-500/25 border-amber-400 ring-1 ring-amber-400/50"
-                              : "bg-slate-800/80 border-white/10 opacity-75"
-                          }`}
-                        >
-                          <div className="text-[11px] text-amber-300 font-bold uppercase">5. Trả Món</div>
-                          <div className="text-white font-extrabold truncate mt-0.5">
-                            {missionPhase === "arrived" ? "Đang chờ lấy" : "Đang di chuyển"}
-                          </div>
-                          <div className="text-xs text-slate-300 truncate">
-                            {missionPhase === "arrived" ? "Sẵn sàng xác nhận" : "Đang đến bàn..."}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })()}
-
-                  {/* Tray Guidance Banner */}
-                  {(() => {
-                    const curLeg = activeSequence.legs[activeSequence.currentLegIndex];
-                    const nextLeg = activeSequence.legs[activeSequence.currentLegIndex + 1];
-                    const curCargoLevel = curLeg?.cargoLevel ?? 1;
-                    const hasRemainingStop =
-                      activeSequence.currentLegIndex < activeSequence.legs.length - 1;
-                    return (
-                      <div
-                        className={`p-3 rounded-xl border flex items-start gap-3 transition-all ${
-                          curCargoLevel === 1
-                            ? "bg-amber-500/15 border-amber-400/40 text-amber-200"
-                            : "bg-indigo-500/15 border-indigo-400/40 text-indigo-200"
-                        }`}
-                      >
-                        <div
-                          className={`p-2 rounded-lg shrink-0 mt-0.5 ${
-                            curCargoLevel === 1
-                              ? "bg-amber-500/30 text-amber-300"
-                              : "bg-indigo-500/30 text-indigo-300"
-                          }`}
-                        >
-                          <Layers className="w-4 h-4" />
-                        </div>
-                        <div className="flex-1 space-y-1">
-                          <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-black tracking-wider uppercase">
-                              {activeSequence.legs.length === 1
-                                ? `GIAO MÓN TỚI BÀN ${activeSequence.legs[0]?.tableNo}`
-                                : `CHẶNG ${activeSequence.currentLegIndex + 1}: GIAO MÓN BÀN ${curLeg?.tableNo}`}
-                            </span>
-                            <span className="text-xs font-mono px-2 py-0.5 rounded-md bg-white/10 font-bold">
-                              Chặng {activeSequence.currentLegIndex + 1}/{activeSequence.legs.length}
-                            </span>
-                          </div>
-                          <div className="text-xs font-bold text-white flex items-center gap-1.5 flex-wrap">
-                            <span>Khay phục vụ:</span>
-                            <span
-                              className={`px-2 py-0.5 rounded-md font-mono font-black text-xs ${
-                                curCargoLevel === 1
-                                  ? "bg-amber-400 text-slate-950 shadow-xs"
-                                  : "bg-indigo-400 text-slate-950 shadow-xs"
-                              }`}
-                            >
-                              KHAY {curCargoLevel} ({curCargoLevel === 1 ? "TẦNG DƯỚI" : "TẦNG TRÊN"})
-                            </span>
-                          </div>
-                          <p className="text-xs text-slate-300 leading-normal">
-                            {missionPhase === "moving" ? (
-                              <>
-                                Robot đang thực thi lệnh điều hướng tới trạm dừng của bàn{" "}
-                                <strong>{curLeg?.tableNo}</strong>. Khi xe cập trạm, trạng thái sẽ chuyển sang{" "}
-                                <strong>Chờ lấy món</strong> để xác nhận.
-                              </>
-                            ) : activeSequence.legs.length === 1 ? (
-                              <>
-                                Robot đã dừng tại bàn <strong>{activeSequence.legs[0]?.tableNo}</strong>. Sau khi lấy món xong, bấm nút xác nhận bên dưới để xe tự động quay về trạm bếp.
-                              </>
-                            ) : hasRemainingStop && nextLeg ? (
-                              <>
-                                Robot đã dừng tại bàn <strong>{curLeg?.tableNo}</strong>. Sau khi lấy món ở Khay {curCargoLevel}, bấm xác nhận để xe đi tiếp tới bàn{" "}
-                                <strong>{nextLeg.tableNo}</strong> (Khay {nextLeg.cargoLevel}).
-                              </>
-                            ) : (
-                              <>
-                                Chặng trước đã giao xong. Sau khi bàn <strong>{curLeg?.tableNo}</strong> nhận Khay {curCargoLevel}, bấm xác nhận để robot quay về trạm bếp.
-                              </>
-                            )}
-                          </p>
-                        </div>
-                      </div>
-                    );
-                  })()}
-
-                  {/* SINGLE UNIFIED CONFIRMATION BUTTON */}
-                  <div className="pt-1">
-                    <button
-                      type="button"
-                      disabled={
-                        isConfirmingTable ||
-                        missionPhase === "moving" ||
-                        activeSequence.legs[activeSequence.currentLegIndex]?.status === "completed"
-                      }
-                      onClick={() => handleConfirmNextTable(false)}
-                      className={`w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-black flex items-center justify-center gap-2 transition-all border ${
-                        isConfirmingTable ||
-                        missionPhase === "moving" ||
-                        activeSequence.legs[activeSequence.currentLegIndex]?.status === "completed"
-                          ? "bg-slate-800/90 text-slate-300 border-cyan-500/30 cursor-not-allowed"
-                          : "bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 active:scale-98 text-white shadow-lg shadow-emerald-500/25 border-emerald-400/60 cursor-pointer"
-                      }`}
-                    >
-                      {isConfirmingTable ? (
-                        <>
-                          <RotateCcw className="w-4 h-4 animate-spin text-white" />
-                          <span>Đang ghi nhận hoàn tất...</span>
-                        </>
-                      ) : missionPhase === "moving" ? (
-                        <>
-                          <RotateCcw className="w-4 h-4 animate-spin text-cyan-300" />
-                          <span>
-                            Robot đang di chuyển tới{" "}
-                            {activeSequence.legs[activeSequence.currentLegIndex]?.tableNo}... (Chờ cập trạm để xác nhận)
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          <CheckCircle2 className="w-4 h-4 text-white" />
-                          <span>
-                            {activeSequence.currentLegIndex >= activeSequence.legs.length - 1
-                              ? "Xác Nhận Đã Lấy Món • Cho Xe Quay Về Bếp"
-                              : `Xác Nhận Đã Lấy Món • Đi Tiếp Tới ${activeSequence.legs[activeSequence.currentLegIndex + 1]?.tableNo || "Bàn Tiếp Theo"}`}
-                          </span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-
-                  {/* Operational Override & Obstacle Control */}
-                  <div className="pt-2 border-t border-white/10 space-y-2">
-                    {missionPhase === "moving" &&
-                      activeSequence.currentLegIndex < activeSequence.legs.length - 1 &&
-                      (() => {
-                        const curLeg = activeSequence.legs[activeSequence.currentLegIndex];
-                        const nextLeg = activeSequence.legs[activeSequence.currentLegIndex + 1];
-                        return (
-                          <button
-                            type="button"
-                            disabled={isDeferringStop}
-                            onClick={handleDeferCurrentStop}
-                            className="w-full py-2.5 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center justify-center gap-2 bg-[#082f49] border-[#06b6d4] text-[#67e8f9] hover:bg-cyan-950/90 active:scale-98 disabled:opacity-60 disabled:cursor-not-allowed"
-                            title={`Hoãn Khay ${curLeg?.cargoLevel ?? 1} (${curLeg?.tableNo}) xuống sau để giao Khay ${nextLeg?.cargoLevel ?? 2} (${nextLeg?.tableNo}) trước`}
-                          >
-                            {isDeferringStop ? (
-                              <RotateCcw className="w-3.5 h-3.5 animate-spin text-[#67e8f9]" />
-                            ) : (
-                              <SkipForward className="w-3.5 h-3.5 text-[#67e8f9]" />
-                            )}
-                            <span>
-                              Hoãn Khay {curLeg?.cargoLevel ?? 1} • Giao Khay {nextLeg?.cargoLevel ?? 2} Trước ({nextLeg?.tableNo})
-                            </span>
-                          </button>
-                        );
-                      })()}
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={handleTogglePauseTask}
-                        className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                          isTaskPaused
-                            ? "bg-amber-500/20 text-amber-300 border-amber-400/50 hover:bg-amber-500/30"
-                            : "bg-slate-800/90 text-slate-300 border-white/10 hover:bg-slate-700"
-                        }`}
-                      >
-                        <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
-                        <span>
-                          {isTaskPaused
-                            ? "Tiếp Tục Di Chuyển"
-                            : "Tạm Dừng Tránh Vật Cản"}
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={handleOpenAbortModal}
-                        className="py-2 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center justify-center gap-1.5 bg-rose-500/20 text-rose-300 border-rose-400/40 hover:bg-rose-500/30 active:scale-95"
-                        title="Dừng khẩn cấp và hủy nhiệm vụ điều phối hiện tại"
-                      >
-                        <XCircle className="w-3.5 h-3.5 text-rose-400" />
-                        <span>Hủy Lệnh / Dừng Xe</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
+      {/* Mission Body */}
+      {activeSequence.status === "in_progress" ? (
+        <div className="space-y-2.5">
+          {/* Status note strip */}
+          <div className="px-2.5 py-2 rounded-lg bg-slate-50 border border-slate-200 flex items-start gap-2 text-[11px] text-slate-700">
+            <Navigation className="w-3.5 h-3.5 text-[#0062FF] shrink-0 mt-0.5" />
+            <div className="min-w-0 leading-relaxed">
+              {missionPhase === "moving" ? (
+                <>
+                  Đang di chuyển tới{" "}
+                  <strong className="text-slate-900">{currentLeg?.tableNo}</strong>{" "}
+                  (Khay {currentCargoLevel} · {currentCargoLevel === 1 ? "tầng dưới" : "tầng trên"}).{" "}
+                  Khi cập trạm sẽ chuyển sang chờ xác nhận lấy món.
+                </>
+              ) : activeSequence.legs.length === 1 ? (
+                <>
+                  Robot đã dừng tại{" "}
+                  <strong className="text-slate-900">{activeSequence.legs[0]?.tableNo}</strong>{" "}
+                  (Khay {currentCargoLevel}). Lấy món xong, bấm xác nhận để xe quay về bếp.
+                </>
+              ) : hasRemainingStop && nextLeg ? (
+                <>
+                  Robot đã dừng tại{" "}
+                  <strong className="text-slate-900">{currentLeg?.tableNo}</strong>{" "}
+                  (Khay {currentCargoLevel}). Xác nhận để xe đi tiếp tới{" "}
+                  <strong className="text-slate-900">{nextLeg.tableNo}</strong> (Khay {nextLeg.cargoLevel}).
+                </>
               ) : (
-                <div className="p-3.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-xs text-emerald-300 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
-                    <span className="font-bold">
-                      {missionPhase === "returning"
-                        ? "Đã xác nhận trả món! Robot đang thực thi nhiệm vụ quay về Bếp tự động..."
-                        : "Toàn bộ lượt giao đã phục vụ thành công! Xe đã quay về trạm bếp an toàn."}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMissionPhase("idle");
-                      setActiveSequence(null);
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold border border-emerald-400/30 transition-all cursor-pointer shadow-xs shrink-0"
-                  >
-                    Tạo Lượt Mới
-                  </button>
-                </div>
+                <>
+                  Chặng trước đã giao xong. Sau khi bàn{" "}
+                  <strong className="text-slate-900">{currentLeg?.tableNo}</strong> nhận Khay{" "}
+                  {currentCargoLevel}, bấm xác nhận để xe quay về bếp.
+                </>
               )}
             </div>
+          </div>
+
+          {/* Compact 5-Stage Lifecycle Summary */}
+          {(() => {
+            const reqSt = (
+              liveTaskAudit?.request?.status ||
+              (missionPhase === "arrived" ? "arrived" : "in_transit")
+            ).toLowerCase();
+            const cmdItem = liveTaskAudit?.commands?.[0];
+            const cmdSt = (
+              cmdItem?.status ||
+              (missionPhase === "arrived" ? "executed" : "executing")
+            ).toLowerCase();
+            const latestResp = liveTaskAudit?.responses?.[0];
+            const logSt = (
+              liveTaskAudit?.transferLog?.statusResult || reqSt
+            ).toLowerCase();
+            const stages = [
+              { k: "1. Yêu cầu", v: formatTransferStatusLabel(reqSt) },
+              { k: "2. Lệnh", v: `${formatCommandTypeLabel(cmdItem?.commandType)} · ${formatCommandStatusLabel(cmdSt)}` },
+              { k: "3. Phản hồi", v: formatTransferStatusLabel(latestResp?.status || (missionPhase === "arrived" ? "arrived" : "in_transit")) },
+              { k: "4. Nhật ký", v: formatTransferStatusLabel(logSt) },
+              { k: "5. Trả món", v: missionPhase === "arrived" ? "Chờ lấy" : "Đang đến" },
+            ];
+            return (
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-1">
+                {stages.map((st, idx) => (
+                  <div
+                    key={st.k}
+                    className={`px-2 py-1.5 rounded-md border text-[10px] ${
+                      idx === 4 && missionPhase === "arrived"
+                        ? "bg-amber-50 border-amber-300 text-amber-900"
+                        : "bg-slate-50/70 border-slate-200 text-slate-600"
+                    }`}
+                  >
+                    <div className="font-medium truncate">{st.k}</div>
+                    <div className="font-mono font-semibold text-slate-900 truncate mt-0.5">
+                      {st.v}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
+
+          {/* Single Unified Confirmation Button */}
+          <button
+            type="button"
+            disabled={
+              isConfirmingTable ||
+              missionPhase === "moving" ||
+              currentLeg?.status === "completed"
+            }
+            onClick={() => handleConfirmNextTable(false)}
+            className={`w-full py-2.5 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-colors border ${
+              isConfirmingTable ||
+              missionPhase === "moving" ||
+              currentLeg?.status === "completed"
+                ? "bg-slate-100 text-slate-500 border-slate-200 cursor-not-allowed"
+                : "bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600 cursor-pointer"
+            }`}
+          >
+            {isConfirmingTable ? (
+              <>
+                <RotateCcw className="w-3.5 h-3.5 animate-spin" />
+                <span>Đang ghi nhận hoàn tất...</span>
+              </>
+            ) : missionPhase === "moving" ? (
+              <>
+                <RotateCcw className="w-3.5 h-3.5 animate-spin text-slate-400" />
+                <span>
+                  Robot đang di chuyển tới {currentLeg?.tableNo}... (Chờ cập trạm)
+                </span>
+              </>
+            ) : (
+              <>
+                <CheckCircle2 className="w-4 h-4" />
+                <span>
+                  {activeSequence.currentLegIndex >= activeSequence.legs.length - 1
+                    ? "Xác Nhận Đã Lấy Món • Cho Xe Quay Về Bếp"
+                    : `Xác Nhận Đã Lấy Món • Đi Tiếp Tới ${nextLeg?.tableNo || "Bàn Tiếp Theo"}`}
+                </span>
+              </>
+            )}
+          </button>
+
+          {/* Operational Override Controls */}
+          {missionPhase === "moving" && hasRemainingStop && nextLeg && (
+            <button
+              type="button"
+              disabled={isDeferringStop}
+              onClick={handleDeferCurrentStop}
+              className="w-full h-8 px-3 rounded-lg text-[11px] font-semibold border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 transition-colors cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-60 disabled:cursor-not-allowed"
+              title={`Hoãn Khay ${currentLeg?.cargoLevel ?? 1} (${currentLeg?.tableNo}) xuống sau để giao Khay ${nextLeg.cargoLevel} (${nextLeg.tableNo}) trước`}
+            >
+              {isDeferringStop ? (
+                <RotateCcw className="w-3.5 h-3.5 animate-spin text-slate-500" />
+              ) : (
+                <SkipForward className="w-3.5 h-3.5 text-slate-500" />
+              )}
+              <span>
+                Hoãn Khay {currentLeg?.cargoLevel ?? 1} • Giao Khay {nextLeg.cargoLevel} Trước ({nextLeg.tableNo})
+              </span>
+            </button>
           )}
-    </>
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={handleTogglePauseTask}
+              className={`h-8 px-3 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
+                isTaskPaused
+                  ? "bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100"
+                  : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+              }`}
+            >
+              {isTaskPaused ? (
+                <Play className="w-3.5 h-3.5 text-amber-700" />
+              ) : (
+                <Pause className="w-3.5 h-3.5 text-slate-500" />
+              )}
+              <span>
+                {isTaskPaused ? "Tiếp Tục Di Chuyển" : "Tạm Dừng Tránh Vật Cản"}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleOpenAbortModal}
+              className="h-8 px-3 rounded-lg text-[11px] font-semibold border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+              title="Dừng khẩn cấp và hủy nhiệm vụ điều phối hiện tại"
+            >
+              <X className="w-3.5 h-3.5 text-rose-600" />
+              <span>Hủy Lệnh / Dừng Xe</span>
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span className="font-medium">
+              {missionPhase === "returning"
+                ? "Đã xác nhận trả món. Robot đang tự động quay về bếp."
+                : "Toàn bộ lượt giao đã hoàn tất. Robot đã về trạm bếp."}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setMissionPhase("idle");
+              setActiveSequence(null);
+            }}
+            className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-semibold transition-colors cursor-pointer shrink-0"
+          >
+            Tạo Lượt Mới
+          </button>
+        </div>
+      )}
+    </div>
   );
 };

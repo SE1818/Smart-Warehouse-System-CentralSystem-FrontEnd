@@ -19,12 +19,12 @@ export const AdminTechnicalPage: React.FC = () => {
   const ctrl = useAdminTechnicalController();
 
   return (
-    <div className="fixed inset-0 flex h-screen w-screen overflow-hidden bg-slate-50 text-slate-900 font-sans antialiased selection:bg-blue-600 selection:text-white">
+    <div className="fixed inset-0 flex h-screen w-screen overflow-hidden bg-[#F4F6F8] text-slate-900 font-sans antialiased selection:bg-[#0062FF] selection:text-white">
       {/* Toast Notification Container */}
       {ctrl.toastMessage && (
         <div className="fixed top-5 right-5 z-50 flex flex-col gap-2 pointer-events-none animate-in slide-in-from-top-2 duration-200">
           <div
-            className={`pointer-events-auto px-4 py-2.5 rounded-xl shadow-xl flex items-center gap-2.5 text-xs font-bold border ${
+            className={`pointer-events-auto px-4 py-2.5 rounded-lg shadow-md flex items-center gap-2 text-xs font-semibold border ${
               ctrl.toastMessage.type === 'success'
                 ? 'bg-emerald-600 text-white border-emerald-500'
                 : ctrl.toastMessage.type === 'warning'

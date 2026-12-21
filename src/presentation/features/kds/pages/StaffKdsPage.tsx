@@ -22,7 +22,7 @@ export const StaffKdsPage: React.FC = () => {
   const ctrl = useStaffKdsController();
 
   return (
-    <div className="fixed inset-0 flex h-screen w-screen overflow-hidden bg-slate-100 text-slate-800 font-sans antialiased selection:bg-blue-600 selection:text-white">
+    <div className="fixed inset-0 flex h-screen w-screen overflow-hidden bg-[#F4F6F8] text-slate-800 font-sans antialiased selection:bg-[#0062FF] selection:text-white">
       {/* Toast notifications */}
       <div className="fixed top-5 right-5 z-50 flex flex-col gap-2 pointer-events-none">
         {ctrl.toasts.map((toast) => (
@@ -52,7 +52,7 @@ export const StaffKdsPage: React.FC = () => {
             <AssistedDropoffBanner ctrl={ctrl} />
             <KdsFloorMapSection ctrl={ctrl} />
             {/* RIGHT COLUMN: TRAY SETUP & AUTO-SELECT ROBOT DISPATCH */}
-            <div className="min-w-0 flex flex-col gap-3">
+            <div className="min-w-0 flex flex-col gap-2.5">
               <KdsTargetTableBanner ctrl={ctrl} />
               <KdsActiveMissionMonitor ctrl={ctrl} />
               <KdsTrayDispatchConsole ctrl={ctrl} />

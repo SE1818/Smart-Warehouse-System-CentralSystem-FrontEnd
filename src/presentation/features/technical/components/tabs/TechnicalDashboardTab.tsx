@@ -40,12 +40,12 @@ export const TechnicalDashboardTab: React.FC<{ ctrl: AdminTechnicalController }>
                 {/* TOP ROW: 2D Floor Map & Recent Alerts / Mission Queue */}
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
                   {/* 2D Real-Time AMR Locations Floorplan Map (8 COLS) */}
-                  <div className="lg:col-span-8 bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col shadow-xs relative">
+                  <div className="lg:col-span-8 bg-white border border-slate-200 rounded-[10px] overflow-hidden flex flex-col relative">
                     {/* Header Bar */}
-                    <div className="px-3 sm:px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-xs">
-                      <span className="font-extrabold text-slate-800 flex items-center gap-2">
-                        <span className="w-2 h-2 rounded-full bg-blue-600" />
-                        <span>Sơ Đồ Mặt Bằng 2D & Đội Xe</span>
+                    <div className="px-3.5 py-2.5 bg-white border-b border-slate-200 flex items-center justify-between text-xs">
+                      <span className="font-semibold text-[13px] text-slate-900 flex items-center gap-2">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#0062FF]" />
+                        <span>Sơ đồ mặt bằng 2D &amp; đội xe</span>
                       </span>
                     </div>
                     {/* Floor Map Viewer in Technical Mode */}
@@ -73,12 +73,12 @@ export const TechnicalDashboardTab: React.FC<{ ctrl: AdminTechnicalController }>
 
                       {/* Interactive Selected AMR Telemetry Popover Modal */}
                       {selectedAmr && (
-                        <div className="absolute top-14 sm:top-16 right-2 sm:right-4 bg-slate-900/95 text-white border border-cyan-500/80 rounded-2xl p-3.5 sm:p-4 shadow-2xl backdrop-blur-md w-72 max-w-[calc(100%-1rem)] space-y-3 text-xs z-30 animate-in zoom-in-95 duration-150">
+                        <div className="absolute top-14 sm:top-16 right-2 sm:right-4 bg-slate-900 text-white border border-slate-700 rounded-[10px] p-3.5 shadow-lg w-72 max-w-[calc(100%-1rem)] space-y-3 text-xs z-30">
                           <div className="flex items-center justify-between pb-2 border-b border-slate-800">
                             <div className="flex items-center gap-2">
-                              <span className="font-black text-cyan-400 font-mono text-xs">{selectedAmr.id}</span>
-                              <span className={`text-xs font-bold px-1.5 py-0.2 rounded font-mono ${selectedAmr.battery < 20 ? 'bg-rose-950 text-rose-300 border border-rose-800' : 'bg-emerald-950 text-emerald-300 border border-emerald-800'}`}>
-                                {selectedAmr.battery}% Pin
+                              <span className="font-bold text-slate-100 font-mono text-xs">{selectedAmr.id}</span>
+                              <span className={`text-[11px] font-medium px-1.5 py-0.5 rounded font-mono ${selectedAmr.battery < 20 ? 'bg-rose-950 text-rose-300 border border-rose-800' : 'bg-emerald-950 text-emerald-300 border border-emerald-800'}`}>
+                                {selectedAmr.battery}% pin
                               </span>
                             </div>
                             <button
@@ -166,57 +166,52 @@ export const TechnicalDashboardTab: React.FC<{ ctrl: AdminTechnicalController }>
                   {/* RIGHT COLUMN: Recent Alerts & Mission Queue (4 COLS) */}
                   <div className="lg:col-span-4 flex flex-col gap-4">
                     {/* Recent Alerts (Paginated) */}
-                    <div className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col shadow-xs">
-                      <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">
+                    <div className="bg-white border border-slate-200 rounded-[10px] p-3.5 flex flex-col">
+                      <div className="flex items-center justify-between pb-2.5 border-b border-slate-100 mb-2.5">
                         <div className="flex items-center gap-2">
-                          <ShieldAlert className="w-4 h-4 text-amber-500" />
-                          <h3 className="text-sm font-extrabold text-slate-900 tracking-tight">Cảnh Báo Gần Đây</h3>
+                          <ShieldAlert className="w-4 h-4 text-slate-500" />
+                          <h3 className="text-[13px] font-semibold text-slate-900">Cảnh báo gần đây</h3>
                         </div>
-                        <span className="text-[11px] font-mono text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200 font-bold">
-                          {alerts.length} Sự cố
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600">
+                          <span className={`w-1.5 h-1.5 rounded-full ${alerts.length > 0 ? 'bg-rose-600' : 'bg-slate-400'}`} />
+                          <span>{alerts.length} sự cố</span>
                         </span>
                       </div>
 
-                      <div className="space-y-2.5">
+                      <div className="space-y-2">
                         {alerts.length === 0 ? (
                           <div className="text-xs text-slate-400 text-center py-4">Không có cảnh báo mới</div>
                         ) : (
                           alertPagination.paginatedItems.map((alt) => (
                             <div
                               key={alt.id}
-                              className={`p-3 rounded-xl border text-xs flex items-start justify-between gap-2 transition-all ${alt.type === 'critical'
-                                ? 'bg-rose-50 border-rose-200 text-rose-900'
-                                : alt.type === 'warning'
-                                  ? 'bg-amber-50 border-amber-200 text-amber-900'
-                                  : 'bg-blue-50 border-blue-200 text-blue-900'
-                                }`}
+                              className="p-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs flex items-start justify-between gap-2"
                             >
                               <div className="flex items-start gap-2 min-w-0 flex-1">
                                 <AlertTriangle
-                                  className={`w-4 h-4 shrink-0 mt-0.5 ${alt.type === 'critical'
+                                  className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${alt.type === 'critical'
                                     ? 'text-rose-600'
                                     : alt.type === 'warning'
                                       ? 'text-amber-600'
-                                      : 'text-blue-600'
+                                      : 'text-[#0062FF]'
                                     }`}
                                 />
                                 <div className="min-w-0 flex-1">
                                   <div className="flex items-center justify-between mb-0.5">
-                                    <span className="font-mono font-bold text-xs">{alt.robot}</span>
-                                    <span className="text-xs opacity-75 font-mono">{alt.time}</span>
+                                    <span className="font-mono font-semibold text-xs text-slate-900">{alt.robot}</span>
+                                    <span className="text-[11px] text-slate-400 font-mono">{alt.time}</span>
                                   </div>
-                                  <p className="text-xs leading-snug line-clamp-2">{alt.message}</p>
+                                  <p className="text-[11px] text-slate-600 leading-snug line-clamp-2">{alt.message}</p>
                                 </div>
                               </div>
 
-                              {/* Action Button: Xử Lý / Dismiss */}
                               <button
                                 type="button"
                                 onClick={() => handleResolveAlert(alt.id, alt.robot)}
-                                className="px-2 py-1 bg-white hover:bg-slate-100 rounded-lg border border-slate-200 text-xs font-bold text-slate-700 shrink-0 cursor-pointer shadow-2xs"
+                                className="px-2 py-1 bg-white hover:bg-slate-100 rounded-md border border-slate-300 text-[11px] font-medium text-slate-700 shrink-0 cursor-pointer"
                                 title="Xác nhận & giải quyết cảnh báo"
                               >
-                                Xử Lý
+                                Xử lý
                               </button>
                             </div>
                           ))
@@ -253,24 +248,24 @@ export const TechnicalDashboardTab: React.FC<{ ctrl: AdminTechnicalController }>
                     </div>
 
                     {/* Mission Queue (Paginated) */}
-                    <div className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col shadow-xs">
-                      <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-3 shrink-0">
+                    <div className="bg-white border border-slate-200 rounded-[10px] p-3.5 flex flex-col">
+                      <div className="flex items-center justify-between pb-2.5 border-b border-slate-100 mb-2.5 shrink-0">
                         <div className="flex items-center gap-2">
-                          <Clock className="w-4 h-4 text-blue-600" />
-                          <h3 className="text-sm font-extrabold text-slate-900 tracking-tight">Hàng Đợi Nhiệm Vụ</h3>
+                          <Clock className="w-4 h-4 text-slate-500" />
+                          <h3 className="text-[13px] font-semibold text-slate-900">Hàng đợi nhiệm vụ</h3>
                         </div>
                         <div className="flex items-center gap-2">
+                          <span className="text-[11px] font-mono text-slate-500">
+                            {missions.filter((m) => m.status === 'running').length} chạy
+                          </span>
                           <button
                             type="button"
                             onClick={() => setShowNewMissionModal(true)}
-                            className="px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-xs rounded-lg border border-blue-200 flex items-center gap-1 cursor-pointer"
+                            className="px-2.5 py-1 bg-[#0062FF] hover:bg-[#0052CC] text-white font-semibold text-[11px] rounded-md inline-flex items-center gap-1 cursor-pointer"
                           >
                             <Plus className="w-3 h-3" />
-                            <span>Tạo Lệnh</span>
+                            <span>Tạo lệnh</span>
                           </button>
-                          <span className="text-[11px] font-mono text-cyan-800 bg-cyan-50 px-2 py-0.5 rounded-full border border-cyan-200 font-bold">
-                            {missions.filter((m) => m.status === 'running').length} Đang chạy
-                          </span>
                         </div>
                       </div>
 
@@ -374,28 +369,28 @@ export const TechnicalDashboardTab: React.FC<{ ctrl: AdminTechnicalController }>
                 </div>
 
                 {/* MIDDLE ROW: Fleet Status Summary & Battery Levels */}
-                <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs">
-                  <div className="mb-4 flex items-center justify-between">
-                    <h3 className="text-sm font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
-                      <Activity className="w-4 h-4 text-emerald-600" />
-                      <span>Tổng Quan Trạng Thái Đội Xe</span>
+                <div className="bg-white border border-slate-200 rounded-[10px] p-4">
+                  <div className="mb-3 flex items-center justify-between">
+                    <h3 className="text-[13px] font-semibold text-slate-900 flex items-center gap-2">
+                      <Activity className="w-4 h-4 text-slate-500" />
+                      <span>Tổng quan trạng thái đội xe</span>
                     </h3>
-                    <span className="text-xs font-mono text-slate-500">{amrNodes.length} Thiết Bị AMR</span>
+                    <span className="text-[11px] font-mono text-slate-500">{amrNodes.length} thiết bị AMR</span>
                   </div>
 
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                     {/* Active AMRs Card */}
-                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col justify-between">
-                      <span className="text-xs text-slate-500 font-bold">AMR Hoạt Động:</span>
-                      <div className="mt-2 flex items-baseline gap-2">
-                        <span className="text-xl sm:text-2xl font-black text-slate-900 font-mono">
+                    <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 flex flex-col justify-between">
+                      <span className="text-[11px] text-slate-500 font-medium">Robot hoạt động</span>
+                      <div className="mt-1.5 flex items-baseline gap-1.5">
+                        <span className="text-xl font-bold text-slate-900 font-mono">
                           {amrNodes.filter((n) => n.status === 'Active' || n.status === 'Moving').length}
                         </span>
-                        <span className="text-xs font-bold text-slate-400 font-mono">/ {amrNodes.length}</span>
+                        <span className="text-xs font-medium text-slate-400 font-mono">/ {amrNodes.length}</span>
                       </div>
-                      <div className="mt-2 w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                      <div className="mt-2 w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
                         <div
-                          className="bg-blue-600 h-full rounded-full transition-all duration-300"
+                          className="bg-[#0062FF] h-full rounded-full transition-all duration-300"
                           style={{
                             width:
                               amrNodes.length > 0
@@ -411,17 +406,17 @@ export const TechnicalDashboardTab: React.FC<{ ctrl: AdminTechnicalController }>
                     </div>
 
                     {/* Active Missions Card */}
-                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col justify-between">
-                      <span className="text-xs text-slate-500 font-bold">Nhiệm Vụ Đang Chạy:</span>
-                      <div className="mt-2 flex items-baseline gap-2">
-                        <span className="text-xl sm:text-2xl font-black text-cyan-600 font-mono">
+                    <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 flex flex-col justify-between">
+                      <span className="text-[11px] text-slate-500 font-medium">Nhiệm vụ đang chạy</span>
+                      <div className="mt-1.5 flex items-baseline gap-1.5">
+                        <span className="text-xl font-bold text-slate-900 font-mono">
                           {missionStats?.active ?? missions.filter((m) => m.status === 'running').length}
                         </span>
-                        <span className="text-xs text-slate-500 font-medium">đang điều phối</span>
+                        <span className="text-[11px] text-slate-500">đang điều phối</span>
                       </div>
-                      <div className="mt-2 w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                      <div className="mt-2 w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
                         <div
-                          className="bg-cyan-500 h-full rounded-full transition-all duration-300"
+                          className="bg-[#0062FF] h-full rounded-full transition-all duration-300"
                           style={{
                             width:
                               (missionStats?.totalToday ?? missions.length) > 0
@@ -436,10 +431,10 @@ export const TechnicalDashboardTab: React.FC<{ ctrl: AdminTechnicalController }>
                     </div>
 
                     {/* Fleet Health Card */}
-                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col justify-between">
-                      <span className="text-xs text-slate-500 font-bold">Sức Khỏe Đội Xe:</span>
-                      <div className="mt-2 flex items-baseline gap-2">
-                        <span className="text-xl sm:text-2xl font-black text-emerald-600 font-mono">
+                    <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 flex flex-col justify-between">
+                      <span className="text-[11px] text-slate-500 font-medium">Tình trạng đội xe</span>
+                      <div className="mt-1.5 flex items-baseline gap-1.5">
+                        <span className="text-xl font-bold text-slate-900 font-mono">
                           {amrNodes.length > 0
                             ? Math.round(
                               (amrNodes.filter((n) => n.status !== 'Alert').length / amrNodes.length) * 100
@@ -447,11 +442,11 @@ export const TechnicalDashboardTab: React.FC<{ ctrl: AdminTechnicalController }>
                             : 100}
                           %
                         </span>
-                        <span className="text-xs text-emerald-700 font-bold">Tốt</span>
+                        <span className="text-[11px] text-emerald-700 font-medium">Tốt</span>
                       </div>
-                      <div className="mt-2 w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                      <div className="mt-2 w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
                         <div
-                          className="bg-emerald-500 h-full rounded-full transition-all duration-300"
+                          className="bg-emerald-600 h-full rounded-full transition-all duration-300"
                           style={{
                             width: `${amrNodes.length > 0
                               ? Math.round(
@@ -515,13 +510,13 @@ export const TechnicalDashboardTab: React.FC<{ ctrl: AdminTechnicalController }>
                 {/* BOTTOM ROW: Telemetry Charts */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
                   {/* Average Mission Completion Time (Last 24h) */}
-                  <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col">
-                    <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">
-                      <h4 className="text-sm font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
-                        <TrendingUp className="w-4 h-4 text-cyan-600" />
-                        <span>Thời Gian Hoàn Thành Chuyến Trung Bình (24 Giờ)</span>
+                  <div className="bg-white border border-slate-200 rounded-[10px] p-4 flex flex-col">
+                    <div className="flex items-center justify-between pb-2.5 border-b border-slate-100 mb-3">
+                      <h4 className="text-[13px] font-semibold text-slate-900 flex items-center gap-2">
+                        <TrendingUp className="w-4 h-4 text-slate-500" />
+                        <span>Thời gian hoàn thành chuyến TB (24h)</span>
                       </h4>
-                      <span className="text-xs font-mono font-bold text-cyan-700 bg-cyan-50 px-2 py-0.5 rounded border border-cyan-200">
+                      <span className="text-[11px] font-mono font-semibold text-slate-700">
                         {avgCompletionDuration}
                       </span>
                     </div>
@@ -590,16 +585,16 @@ export const TechnicalDashboardTab: React.FC<{ ctrl: AdminTechnicalController }>
                   </div>
 
                   {/* Robot Utilization (%) */}
-                  <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col">
-                    <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">
-                      <h4 className="text-sm font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
-                        <BarChart3 className="w-4 h-4 text-blue-600" />
-                        <span>Hiệu Suất Khai Thác Robot (%)</span>
+                  <div className="bg-white border border-slate-200 rounded-[10px] p-4 flex flex-col">
+                    <div className="flex items-center justify-between pb-2.5 border-b border-slate-100 mb-3">
+                      <h4 className="text-[13px] font-semibold text-slate-900 flex items-center gap-2">
+                        <BarChart3 className="w-4 h-4 text-slate-500" />
+                        <span>Hiệu suất khai thác robot (%)</span>
                       </h4>
-                      <span className="text-xs font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
+                      <span className="text-[11px] font-mono font-semibold text-slate-700">
                         {robotUtilizationList.length > 0
-                          ? `${avgFleetUtilization}% Trung Bình`
-                          : '0% (Chưa có AMR)'}
+                          ? `TB ${avgFleetUtilization}%`
+                          : '0%'}
                       </span>
                     </div>
 
