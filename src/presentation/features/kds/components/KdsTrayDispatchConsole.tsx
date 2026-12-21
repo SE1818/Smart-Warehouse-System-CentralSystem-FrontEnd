@@ -1,5 +1,5 @@
 import React from "react";
-import { Sparkles, CheckCircle2, BatteryCharging, RotateCcw, Store, Send, AlertTriangle, ArrowRight, Plus, X } from "lucide-react";
+import { Sparkles, BatteryCharging, RotateCcw, Store, Send, AlertTriangle, ArrowRight, Plus, X } from "lucide-react";
 import type { StaffKdsController } from "@/application/kds/useStaffKdsController";
 
 export const KdsTrayDispatchConsole: React.FC<{ ctrl: StaffKdsController }> = ({ ctrl }) => {
@@ -34,36 +34,39 @@ export const KdsTrayDispatchConsole: React.FC<{ ctrl: StaffKdsController }> = ({
   return (
     <>
           {/* STAFF MOVE REQUEST FORM - UNIFIED 2-TRAY CONSOLE */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-2xs space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <Send className="w-4 h-4 text-blue-600" />
-                <h3 className="text-sm font-bold text-slate-900 tracking-tight font-heading">
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-3">
+            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+              <div className="flex items-center gap-2 min-w-0">
+                <Send className="w-4 h-4 text-blue-600 shrink-0" />
+                <h3 className="text-sm font-bold text-slate-900 tracking-tight font-heading truncate">
                   Điều Phối Giao Món Theo Khay
                 </h3>
               </div>
+              <span className="text-[11px] font-semibold text-slate-500 bg-slate-50 border border-slate-200 px-2 py-0.5 rounded-full whitespace-nowrap shrink-0">
+                2 Khay AMR
+              </span>
             </div>
 
             {/* UNIFIED 2-TRAY FORM WITH EXPLICIT CONFIRMATION TOGGLE PER TRAY */}
-            <div className="space-y-3.5">
+            <div className="space-y-3">
               {/* TRAY 1 (LEVEL 1 - TẦNG DƯỚI) */}
               <div
-                className={`p-3.5 rounded-xl border transition-all ${
+                className={`p-3 rounded-xl border transition-all ${
                   isTray1Active
-                    ? "border-blue-300 bg-blue-50/40 shadow-xs"
-                    : "border-slate-200 bg-slate-50/60 opacity-75"
+                    ? "border-blue-300 bg-blue-50/45 shadow-2xs"
+                    : "border-slate-200 bg-slate-50/70"
                 }`}
               >
-                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span className="w-5 h-5 rounded-md bg-blue-600 text-white flex items-center justify-center text-[11px] font-mono font-bold shrink-0">
                       1
                     </span>
-                    <span className="text-xs font-black text-slate-900 whitespace-nowrap">
-                      Khay 1 (Tầng Dưới)
+                    <span className="text-xs font-bold text-slate-900 whitespace-nowrap truncate">
+                      Khay 1 · Tầng Dưới
                     </span>
                     {isTray1Active && (
-                      <span className="text-[11px] font-mono font-bold text-blue-700 bg-blue-100 px-1.5 py-0.5 rounded whitespace-nowrap">
+                      <span className="text-[10px] font-mono font-bold text-blue-700 bg-blue-100 px-1.5 py-0.5 rounded whitespace-nowrap shrink-0">
                         {isTray2Active && tray1Table !== tray2Table ? "Chặng 1" : "Đang dùng"}
                       </span>
                     )}
@@ -73,34 +76,34 @@ export const KdsTrayDispatchConsole: React.FC<{ ctrl: StaffKdsController }> = ({
                       <button
                         type="button"
                         onClick={() => setActiveTrayTarget("tray1")}
-                        className={`px-2 py-1 rounded-lg text-[11px] font-mono font-bold border transition-all cursor-pointer whitespace-nowrap ${
+                        className={`h-7 px-2 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
                           activeTrayTarget === "tray1"
-                            ? "bg-blue-600 text-white border-blue-600 ring-2 ring-blue-300 shadow-2xs"
-                            : "bg-white text-blue-700 border-blue-200 hover:bg-blue-50"
+                            ? "bg-white text-blue-700 border-blue-300 shadow-2xs"
+                            : "bg-white/70 text-slate-600 border-slate-200 hover:border-blue-300 hover:text-blue-700"
                         }`}
                       >
-                        {activeTrayTarget === "tray1" ? "Đang nhận bàn" : "Gán từ bản đồ"}
+                        {activeTrayTarget === "tray1" && (
+                          <span className="w-1.5 h-1.5 rounded-full bg-blue-600 shrink-0" />
+                        )}
+                        <span>{activeTrayTarget === "tray1" ? "Nhận bản đồ" : "Gán bản đồ"}</span>
                       </button>
                     )}
-                    {/* Confirmation toggle button */}
                     <button
                       type="button"
+                      aria-label={isTray1Active ? "Tắt Khay 1" : "Bật Khay 1"}
                       onClick={() => {
                         const next = !isTray1Active;
                         setIsTray1Active(next);
                         if (next) setActiveTrayTarget("tray1");
                       }}
-                      className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer border whitespace-nowrap ${
+                      className={`h-7 px-2.5 rounded-lg text-[11px] font-bold transition-all inline-flex items-center gap-1 cursor-pointer border whitespace-nowrap ${
                         isTray1Active
-                          ? "bg-blue-600 hover:bg-blue-700 text-white border-blue-600 shadow-2xs"
-                          : "bg-white hover:bg-slate-100 text-slate-600 border-slate-300"
+                          ? "bg-white/80 hover:bg-slate-100 text-slate-600 hover:text-slate-900 border-slate-300"
+                          : "bg-white hover:bg-slate-100 text-slate-700 border-slate-300"
                       }`}
                     >
                       {isTray1Active ? (
-                        <>
-                          <CheckCircle2 className="w-3.5 h-3.5 text-white" />
-                          <span>Đang Dùng Khay 1</span>
-                        </>
+                        <span>Tắt</span>
                       ) : (
                         <>
                           <Plus className="w-3.5 h-3.5 text-slate-500" />
@@ -111,48 +114,44 @@ export const KdsTrayDispatchConsole: React.FC<{ ctrl: StaffKdsController }> = ({
                   </div>
                 </div>
                 {isTray1Active ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2.5 pt-2 border-t border-blue-100">
+                  <div className="space-y-2.5 mt-2.5 pt-2.5 border-t border-blue-100">
                     <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <label className="text-xs font-bold text-slate-700">
-                          Bàn Đích Đến (Khay 1)
-                        </label>
+                      <label className="text-[11px] font-semibold text-slate-700 block mb-1">
+                        Bàn Đích Đến (Khay 1)
+                      </label>
+                      <div className="flex items-center gap-1.5">
+                        <select
+                          value={tray1Table}
+                          onChange={(e) => setTray1Table(e.target.value)}
+                          className="flex-1 min-w-0 h-9 px-2.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-900 font-mono focus:ring-2 focus:ring-blue-600 focus:outline-none cursor-pointer"
+                        >
+                          <option value="">-- Chọn 1 bàn cho Khay 1 --</option>
+                          {tables
+                            .filter((t) => Boolean(t.stationId || t.stationName))
+                            .map((t) => (
+                              <option key={t.id} value={t.name}>
+                                {t.name} {t.zone ? `[${t.zone}]` : ""} • Trạm: {t.stationName || t.stationId}
+                              </option>
+                            ))}
+                          {tables.filter((t) => Boolean(t.stationId || t.stationName)).length === 0 && (
+                            <option value="" disabled>-- Chưa có bàn nào được gán trạm --</option>
+                          )}
+                        </select>
                         {tray1Table && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-blue-200 text-blue-600 text-xs font-bold">
-                            <span>{tray1Table}</span>
-                            <button
-                              type="button"
-                              onClick={() => setTray1Table("")}
-                              className="hover:bg-blue-50 rounded-full p-0.5 cursor-pointer"
-                              title={`Bỏ ${tray1Table} khỏi Khay 1`}
-                            >
-                              <X className="w-3 h-3" />
-                            </button>
-                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setTray1Table("")}
+                            className="h-9 w-9 shrink-0 rounded-lg border border-slate-300 bg-white text-slate-400 hover:text-rose-600 hover:border-rose-300 hover:bg-rose-50 flex items-center justify-center cursor-pointer transition-colors"
+                            title={`Bỏ ${tray1Table} khỏi Khay 1`}
+                            aria-label={`Bỏ ${tray1Table} khỏi Khay 1`}
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
                         )}
                       </div>
-
-                      {/* Dropdown to select single table */}
-                      <select
-                        value={tray1Table}
-                        onChange={(e) => setTray1Table(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-900 font-mono focus:ring-2 focus:ring-blue-600 focus:outline-none cursor-pointer"
-                      >
-                        <option value="">-- Chọn 1 bàn cho Khay 1 --</option>
-                        {tables
-                          .filter((t) => Boolean(t.stationId || t.stationName))
-                          .map((t) => (
-                            <option key={t.id} value={t.name}>
-                              {t.name} {t.zone ? `[${t.zone}]` : ""} • Trạm: {t.stationName || t.stationId}
-                            </option>
-                          ))}
-                        {tables.filter((t) => Boolean(t.stationId || t.stationName)).length === 0 && (
-                          <option value="" disabled>-- Chưa có bàn nào được gán trạm --</option>
-                        )}
-                      </select>
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-slate-700 block mb-1">
+                      <label className="text-[11px] font-semibold text-slate-700 block mb-1">
                         Mã Đơn / Món
                       </label>
                       <input
@@ -160,11 +159,11 @@ export const KdsTrayDispatchConsole: React.FC<{ ctrl: StaffKdsController }> = ({
                         value={tray1OrderId}
                         onChange={(e) => setTray1OrderId(e.target.value)}
                         placeholder="Ví dụ: ORD-101..."
-                        className="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-900 font-mono focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                        className="w-full h-9 px-2.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-900 font-mono focus:ring-2 focus:ring-blue-600 focus:outline-none"
                       />
                       {pendingOrders.length > 0 && (
-                        <div className="flex items-center gap-1 pt-1 overflow-x-auto">
-                          <span className="text-xs text-slate-400 font-medium shrink-0">Gợi ý:</span>
+                        <div className="flex flex-wrap items-center gap-1 pt-1.5">
+                          <span className="text-[11px] text-slate-400 font-medium shrink-0">Gợi ý:</span>
                           {pendingOrders.slice(0, 4).map((order) => {
                             const chip = order.orderNumber || order.id;
                             return (
@@ -177,7 +176,7 @@ export const KdsTrayDispatchConsole: React.FC<{ ctrl: StaffKdsController }> = ({
                                     setTray1Table(order.tableNo);
                                   }
                                 }}
-                                className={`px-1.5 py-0.5 rounded text-xs font-mono font-bold border cursor-pointer shrink-0 ${
+                                className={`px-1.5 py-0.5 rounded text-[11px] font-mono font-bold border cursor-pointer shrink-0 ${
                                   tray1OrderId === chip
                                     ? "bg-blue-600 text-white border-blue-600"
                                     : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100"
@@ -192,7 +191,7 @@ export const KdsTrayDispatchConsole: React.FC<{ ctrl: StaffKdsController }> = ({
                     </div>
                   </div>
                 ) : (
-                  <p className="text-xs text-slate-500 mt-1.5">
+                  <p className="text-[11px] text-slate-500 mt-1.5">
                     Chưa dùng khay tầng dưới. Bấm Bật Khay 1 để giao thêm món.
                   </p>
                 )}
@@ -200,22 +199,22 @@ export const KdsTrayDispatchConsole: React.FC<{ ctrl: StaffKdsController }> = ({
 
               {/* TRAY 2 (LEVEL 2 - TẦNG TRÊN) */}
               <div
-                className={`p-3.5 rounded-xl border transition-all ${
+                className={`p-3 rounded-xl border transition-all ${
                   isTray2Active
-                    ? "border-indigo-300 bg-indigo-50/40 shadow-xs"
-                    : "border-slate-200 bg-slate-50/60 opacity-75"
+                    ? "border-indigo-300 bg-indigo-50/45 shadow-2xs"
+                    : "border-slate-200 bg-slate-50/70"
                 }`}
               >
-                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span className="w-5 h-5 rounded-md bg-indigo-600 text-white flex items-center justify-center text-[11px] font-mono font-bold shrink-0">
                       2
                     </span>
-                    <span className="text-xs font-black text-slate-900 whitespace-nowrap">
-                      Khay 2 (Tầng Trên)
+                    <span className="text-xs font-bold text-slate-900 whitespace-nowrap truncate">
+                      Khay 2 · Tầng Trên
                     </span>
                     {isTray2Active && (
-                      <span className="text-[11px] font-mono font-bold text-indigo-700 bg-indigo-100 px-1.5 py-0.5 rounded whitespace-nowrap">
+                      <span className="text-[10px] font-mono font-bold text-indigo-700 bg-indigo-100 px-1.5 py-0.5 rounded whitespace-nowrap shrink-0">
                         {isTray1Active && tray1Table !== tray2Table ? "Chặng 2" : "Đang dùng"}
                       </span>
                     )}
@@ -225,86 +224,82 @@ export const KdsTrayDispatchConsole: React.FC<{ ctrl: StaffKdsController }> = ({
                       <button
                         type="button"
                         onClick={() => setActiveTrayTarget("tray2")}
-                        className={`px-2 py-1 rounded-lg text-[11px] font-mono font-bold border transition-all cursor-pointer whitespace-nowrap ${
+                        className={`h-7 px-2 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
                           activeTrayTarget === "tray2"
-                            ? "bg-indigo-600 text-white border-indigo-600 ring-2 ring-indigo-300 shadow-2xs"
-                            : "bg-white text-indigo-700 border-indigo-200 hover:bg-indigo-50"
+                            ? "bg-white text-indigo-700 border-indigo-300 shadow-2xs"
+                            : "bg-white/70 text-slate-600 border-slate-200 hover:border-indigo-300 hover:text-indigo-700"
                         }`}
                       >
-                        {activeTrayTarget === "tray2" ? "Đang nhận bàn" : "Gán từ bản đồ"}
+                        {activeTrayTarget === "tray2" && (
+                          <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 shrink-0" />
+                        )}
+                        <span>{activeTrayTarget === "tray2" ? "Nhận bản đồ" : "Gán bản đồ"}</span>
                       </button>
                     )}
-                    {/* Confirmation toggle button */}
                     <button
                       type="button"
+                      aria-label={isTray2Active ? "Tắt Khay 2" : "Bật Khay 2"}
                       onClick={() => {
                         const next = !isTray2Active;
                         setIsTray2Active(next);
                         if (next) setActiveTrayTarget("tray2");
                       }}
-                    className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer border whitespace-nowrap ${
-                      isTray2Active
-                        ? "bg-indigo-600 hover:bg-indigo-700 text-white border-indigo-600 shadow-2xs"
-                        : "bg-white hover:bg-slate-100 text-slate-600 border-slate-300"
-                    }`}
-                  >
-                    {isTray2Active ? (
-                      <>
-                        <CheckCircle2 className="w-3.5 h-3.5 text-white" />
-                        <span>Đang Dùng Khay 2</span>
-                      </>
-                    ) : (
-                      <>
-                        <Plus className="w-3.5 h-3.5 text-slate-500" />
-                        <span>Bật Khay 2</span>
-                      </>
-                    )}
-                  </button>
+                      className={`h-7 px-2.5 rounded-lg text-[11px] font-bold transition-all inline-flex items-center gap-1 cursor-pointer border whitespace-nowrap ${
+                        isTray2Active
+                          ? "bg-white/80 hover:bg-slate-100 text-slate-600 hover:text-slate-900 border-slate-300"
+                          : "bg-white hover:bg-slate-100 text-slate-700 border-slate-300"
+                      }`}
+                    >
+                      {isTray2Active ? (
+                        <span>Tắt</span>
+                      ) : (
+                        <>
+                          <Plus className="w-3.5 h-3.5 text-slate-500" />
+                          <span>Bật Khay 2</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
-              </div>
-              {isTray2Active ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2.5 pt-2 border-t border-indigo-100">
+                {isTray2Active ? (
+                  <div className="space-y-2.5 mt-2.5 pt-2.5 border-t border-indigo-100">
                     <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <label className="text-xs font-bold text-slate-700">
-                          Bàn Đích Đến (Khay 2)
-                        </label>
+                      <label className="text-[11px] font-semibold text-slate-700 block mb-1">
+                        Bàn Đích Đến (Khay 2)
+                      </label>
+                      <div className="flex items-center gap-1.5">
+                        <select
+                          value={tray2Table}
+                          onChange={(e) => setTray2Table(e.target.value)}
+                          className="flex-1 min-w-0 h-9 px-2.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-900 font-mono focus:ring-2 focus:ring-indigo-600 focus:outline-none cursor-pointer"
+                        >
+                          <option value="">-- Chọn 1 bàn cho Khay 2 --</option>
+                          {tables
+                            .filter((t) => Boolean(t.stationId || t.stationName))
+                            .map((t) => (
+                              <option key={t.id} value={t.name}>
+                                {t.name} {t.zone ? `[${t.zone}]` : ""} • Trạm: {t.stationName || t.stationId}
+                              </option>
+                            ))}
+                          {tables.filter((t) => Boolean(t.stationId || t.stationName)).length === 0 && (
+                            <option value="" disabled>-- Chưa có bàn nào được gán trạm --</option>
+                          )}
+                        </select>
                         {tray2Table && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-indigo-200 text-indigo-600 text-xs font-bold">
-                            <span>{tray2Table}</span>
-                            <button
-                              type="button"
-                              onClick={() => setTray2Table("")}
-                              className="hover:bg-indigo-50 rounded-full p-0.5 cursor-pointer"
-                              title={`Bỏ ${tray2Table} khỏi Khay 2`}
-                            >
-                              <X className="w-3 h-3" />
-                            </button>
-                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setTray2Table("")}
+                            className="h-9 w-9 shrink-0 rounded-lg border border-slate-300 bg-white text-slate-400 hover:text-rose-600 hover:border-rose-300 hover:bg-rose-50 flex items-center justify-center cursor-pointer transition-colors"
+                            title={`Bỏ ${tray2Table} khỏi Khay 2`}
+                            aria-label={`Bỏ ${tray2Table} khỏi Khay 2`}
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
                         )}
                       </div>
-
-                      {/* Dropdown to select single table */}
-                      <select
-                        value={tray2Table}
-                        onChange={(e) => setTray2Table(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-lg border border-indigo-200 bg-white text-xs font-bold text-slate-900 font-mono focus:ring-2 focus:ring-indigo-600 focus:outline-none cursor-pointer"
-                      >
-                        <option value="">-- Chọn 1 bàn cho Khay 2 --</option>
-                        {tables
-                          .filter((t) => Boolean(t.stationId || t.stationName))
-                          .map((t) => (
-                            <option key={t.id} value={t.name}>
-                              {t.name} {t.zone ? `[${t.zone}]` : ""} • Trạm: {t.stationName || t.stationId}
-                            </option>
-                          ))}
-                        {tables.filter((t) => Boolean(t.stationId || t.stationName)).length === 0 && (
-                          <option value="" disabled>-- Chưa có bàn nào được gán trạm --</option>
-                        )}
-                      </select>
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-slate-700 block mb-1">
+                      <label className="text-[11px] font-semibold text-slate-700 block mb-1">
                         Mã Đơn / Món
                       </label>
                       <input
@@ -312,11 +307,11 @@ export const KdsTrayDispatchConsole: React.FC<{ ctrl: StaffKdsController }> = ({
                         value={tray2OrderId}
                         onChange={(e) => setTray2OrderId(e.target.value)}
                         placeholder="Ví dụ: ORD-102..."
-                        className="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-900 font-mono focus:ring-2 focus:ring-indigo-600 focus:outline-none"
+                        className="w-full h-9 px-2.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-900 font-mono focus:ring-2 focus:ring-indigo-600 focus:outline-none"
                       />
                       {pendingOrders.length > 0 && (
-                        <div className="flex items-center gap-1 pt-1 overflow-x-auto">
-                          <span className="text-xs text-slate-400 font-medium shrink-0">Gợi ý:</span>
+                        <div className="flex flex-wrap items-center gap-1 pt-1.5">
+                          <span className="text-[11px] text-slate-400 font-medium shrink-0">Gợi ý:</span>
                           {pendingOrders.slice(0, 4).map((order) => {
                             const chip = order.orderNumber || order.id;
                             return (
@@ -329,7 +324,7 @@ export const KdsTrayDispatchConsole: React.FC<{ ctrl: StaffKdsController }> = ({
                                     setTray2Table(order.tableNo);
                                   }
                                 }}
-                                className={`px-1.5 py-0.5 rounded text-xs font-mono font-bold border cursor-pointer shrink-0 ${
+                                className={`px-1.5 py-0.5 rounded text-[11px] font-mono font-bold border cursor-pointer shrink-0 ${
                                   tray2OrderId === chip
                                     ? "bg-indigo-600 text-white border-indigo-600"
                                     : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100"
@@ -344,57 +339,59 @@ export const KdsTrayDispatchConsole: React.FC<{ ctrl: StaffKdsController }> = ({
                     </div>
                   </div>
                 ) : (
-                  <p className="text-xs text-slate-500 mt-1.5">
+                  <p className="text-[11px] text-slate-500 mt-1.5">
                     Chưa dùng khay tầng trên. Bấm Bật Khay 2 để giao thêm món.
                   </p>
                 )}
               </div>
 
-              {/* DYNAMIC ROUTE PREVIEW */}
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-2">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <span className="flex items-center gap-1.5 font-bold text-slate-900">
-                    <Store className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                    <span>
-                      {!isTray1Active && !isTray2Active
-                        ? "Chưa chọn khay giao món:"
-                        : (() => {
-                            const total = (isTray1Active && tray1Table ? 1 : 0) + (isTray2Active && tray2Table ? 1 : 0);
-                            if (total === 0) return "Chưa chọn bàn giao món:";
-                            if (total === 1) return "Lộ trình giao 1 bàn:";
-                            return "Lộ trình giao 2 khay (2 chặng):";
-                          })()}
-                    </span>
+              {/* DYNAMIC ROUTE PREVIEW — 2 stacked rows, wrapping chips, no horizontal scrollbar */}
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-700">
+                  <Store className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                  <span>
+                    {!isTray1Active && !isTray2Active
+                      ? "Chưa chọn khay giao món"
+                      : (() => {
+                          const total = (isTray1Active && tray1Table ? 1 : 0) + (isTray2Active && tray2Table ? 1 : 0);
+                          if (total === 0) return "Chưa chọn bàn giao món";
+                          if (total === 1) return "Lộ trình giao (1 bàn)";
+                          return "Lộ trình giao 2 khay (2 chặng)";
+                        })()}
                   </span>
-                  <div className="flex items-center gap-1 font-mono text-xs text-slate-800 font-bold bg-white px-2 py-1 rounded border border-slate-200 shadow-2xs overflow-x-auto">
-                    <span className="text-emerald-700">Bếp</span>
-                    {isTray1Active && tray1Table && (() => {
-                      const matched = tables.find((t) => t.name.toLowerCase() === tray1Table.toLowerCase());
-                      const stLabel = matched?.stationName ? ` [Trạm: ${matched.stationName}]` : "";
-                      return (
-                        <>
-                          <ArrowRight className="w-3 h-3 text-slate-400 shrink-0" />
-                          <span className="text-blue-700 font-extrabold whitespace-nowrap">
-                            {tray1Table}{stLabel} (Khay 1)
-                          </span>
-                        </>
-                      );
-                    })()}
-                    {isTray2Active && tray2Table && (() => {
-                      const matched = tables.find((t) => t.name.toLowerCase() === tray2Table.toLowerCase());
-                      const stLabel = matched?.stationName ? ` [Trạm: ${matched.stationName}]` : "";
-                      return (
-                        <>
-                          <ArrowRight className="w-3 h-3 text-slate-400 shrink-0" />
-                          <span className="text-indigo-700 font-extrabold whitespace-nowrap">
-                            {tray2Table}{stLabel} (Khay 2)
-                          </span>
-                        </>
-                      );
-                    })()}
-                    <ArrowRight className="w-3 h-3 text-slate-400 shrink-0" />
-                    <span className="text-slate-500">Về Bếp</span>
-                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] font-bold">
+                  <span className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 whitespace-nowrap">
+                    Bếp
+                  </span>
+                  {isTray1Active && tray1Table && (() => {
+                    const matched = tables.find((t) => t.name.toLowerCase() === tray1Table.toLowerCase());
+                    const stLabel = matched?.stationName ? ` · ${matched.stationName}` : "";
+                    return (
+                      <>
+                        <ArrowRight className="w-3 h-3 text-slate-400 shrink-0" />
+                        <span className="px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200 text-blue-700 whitespace-nowrap">
+                          K1: {tray1Table}{stLabel}
+                        </span>
+                      </>
+                    );
+                  })()}
+                  {isTray2Active && tray2Table && (() => {
+                    const matched = tables.find((t) => t.name.toLowerCase() === tray2Table.toLowerCase());
+                    const stLabel = matched?.stationName ? ` · ${matched.stationName}` : "";
+                    return (
+                      <>
+                        <ArrowRight className="w-3 h-3 text-slate-400 shrink-0" />
+                        <span className="px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 text-indigo-700 whitespace-nowrap">
+                          K2: {tray2Table}{stLabel}
+                        </span>
+                      </>
+                    );
+                  })()}
+                  <ArrowRight className="w-3 h-3 text-slate-400 shrink-0" />
+                  <span className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-600 whitespace-nowrap">
+                    Về Bếp
+                  </span>
                 </div>
               </div>
             </div>
@@ -402,17 +399,17 @@ export const KdsTrayDispatchConsole: React.FC<{ ctrl: StaffKdsController }> = ({
           {/* SMART AUTO-SELECT ROBOT & DISPATCH BOX */}
           <div
             ref={dispatchRobotSectionRef}
-            className={`bg-white rounded-2xl border-2 border-blue-500/80 p-4 sm:p-5 shadow-lg space-y-4 transition-all duration-300 ${
+            className={`bg-white rounded-2xl border-2 border-blue-500/80 p-4 shadow-lg space-y-3.5 transition-all duration-300 ${
               highlightedPanel === "dispatch"
                 ? "ring-4 ring-blue-400/40"
                 : ""
             }`}
           >
             {/* Mode Toggle Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
                 <Sparkles className="w-4 h-4 text-blue-600 shrink-0" />
-                <span className="text-xs font-extrabold text-slate-900 whitespace-nowrap">
+                <span className="text-xs font-extrabold text-slate-900 whitespace-nowrap truncate">
                   Điều Phối Robot Giao Món
                 </span>
               </div>
@@ -421,19 +418,18 @@ export const KdsTrayDispatchConsole: React.FC<{ ctrl: StaffKdsController }> = ({
                 <button
                   type="button"
                   onClick={() => setIsAutoSelectMode(true)}
-                  className={`px-2 py-1 rounded-lg transition-all flex items-center gap-1 whitespace-nowrap cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-lg transition-all flex items-center gap-1 whitespace-nowrap cursor-pointer ${
                     isAutoSelectMode
                       ? "bg-blue-600 text-white shadow-xs"
                       : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
-                  <Sparkles className="w-3 h-3" />
-                  <span>Tự Động Chọn</span>
+                  <span>Tự Động</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsAutoSelectMode(false)}
-                  className={`px-2 py-1 rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-lg transition-all whitespace-nowrap cursor-pointer ${
                     !isAutoSelectMode
                       ? "bg-blue-600 text-white shadow-xs"
                       : "text-slate-600 hover:text-slate-900"
