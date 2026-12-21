@@ -48,7 +48,7 @@ describe('authService', () => {
   it('getProfile returns User', async () => {
     mockGet.mockResolvedValue({ data: { id: 'u1', username: 'User', email: 'u@t.com', role: 'Customer', isActive: true, createdAt: '2024-01-01' } });
     const res = await authService.getProfile();
-    expect(mockGet).toHaveBeenCalledWith('/auth/profile');
+    expect(mockGet).toHaveBeenCalledWith('/account/me');
     expect(res.username).toBe('User');
   });
 
