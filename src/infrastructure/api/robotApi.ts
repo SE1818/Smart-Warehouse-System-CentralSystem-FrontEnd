@@ -283,7 +283,10 @@ export const robotService = {
 
     try {
 
-      const response = await apiClient.get<SlamMapResponse>('/v1/robots/map/active');
+      const response = await apiClient.get<SlamMapResponse>('/v1/robots/map/active', {
+        params: { _t: Date.now() },
+        headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache' },
+      });
 
       if (response.data && response.data.mapId) {
 
@@ -481,8 +484,9 @@ export const robotService = {
   // WF-05 v1.2: Confirm DONE at Table via MQTT (POST /api/v1/tasks/{id}/confirm-done)
   async confirmDone(req: ConfirmDoneRequest): Promise<ConfirmDoneResponse> {
     try {
+      const targetId = req.taskId || req.deliveryId;
       const response = await apiClient.post<ConfirmDoneResponse>(
-        `/v1/tasks/${req.deliveryId}/confirm-done`,
+        `/v1/tasks/${targetId}/confirm-done`,
         {
           robotId: req.robotId,
           missionId: req.missionId,
@@ -866,6 +870,7 @@ export interface ServiceSequenceResult {
 }
 
 export interface ConfirmDoneRequest {
+  taskId?: string;
   robotId: string;
   missionId: string;
   deliveryId: string;
@@ -1050,6 +1055,10 @@ export interface SlamMapWaypointDto {
 export interface SlamMapResponse {
 
   mapId: string;
+
+  sourceMapId?: string;
+
+  mapVersion?: string;
 
   name: string;
 

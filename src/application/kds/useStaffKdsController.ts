@@ -1760,6 +1760,7 @@ export function useStaffKdsController() {
     setIsConfirmingTable(true);
     try {
       const confirmRes = await robotService.confirmDone({
+        taskId: currentLeg.taskId,
         robotId,
         missionId,
         deliveryId,

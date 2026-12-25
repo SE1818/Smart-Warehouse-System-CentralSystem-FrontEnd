@@ -261,20 +261,37 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
     return metadata;
   }, [activeSlamMap, metadata]);
 
-  const effectiveMapUrl = activeSlamMap?.mapUrl || mapImageUrl;
+  const rawMapUrl = activeSlamMap?.mapUrl || mapImageUrl;
+  const effectiveMapUrl = useMemo(() => {
+    if (!rawMapUrl) return '';
+    if (rawMapUrl.startsWith('data:')) return rawMapUrl;
+    const sep = rawMapUrl.includes('?') ? '&' : '?';
+    return `${rawMapUrl}${sep}t=${encodeURIComponent(activeSlamMap?.lastUpdated || '')}`;
+  }, [rawMapUrl, activeSlamMap?.lastUpdated]);
 
-  // 2. Load actual SLAM image (.png / .webp)
+  // 2. Load actual SLAM image (.png / .webp) with strict cache invalidation when data changes under same mapVersion
   useEffect(() => {
-    if (!effectiveMapUrl) return;
+    if (!effectiveMapUrl) {
+      setImageLoaded(false);
+      setMapImage(null);
+      return;
+    }
+    let cancelled = false;
+    setImageLoaded(false);
     const img = new Image();
-    img.src = effectiveMapUrl;
     img.onload = () => {
+      if (cancelled) return;
       setMapImage(img);
       setImageLoaded(true);
     };
     img.onerror = () => {
+      if (cancelled) return;
       setImageLoaded(false);
       setMapImage(null);
+    };
+    img.src = effectiveMapUrl;
+    return () => {
+      cancelled = true;
     };
   }, [effectiveMapUrl]);
 
@@ -757,24 +774,93 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
       }
 
       // =======================================================================
-      // LAYER 2.1 & 2.2: STATIONS & KITCHEN
+      // LAYER 2.1 & 2.2: STATIONS, HOME 70x70cm VISUAL DOCK ZONE & KITCHEN
+      // (Note: HOME 70x70cm box is display-only; robot self-evaluates goal arrival)
       // =======================================================================
+      const isCompactArena = width <= 320 && height <= 320;
+      const homeWp = resolvedWaypoints.find(
+        (w) => (w.name || w.id || '').trim().toUpperCase() === 'HOME'
+      );
+      const homeStation = resolvedStations.find(
+        (s) => (s.name || s.id || '').trim().toUpperCase() === 'HOME'
+      );
+      const homeCenter = homeWp
+        ? { x: homeWp.worldX, y: homeWp.worldY, yaw: homeWp.theta }
+        : homeStation
+          ? { x: homeStation.worldX, y: homeStation.worldY, yaw: (homeStation as any).yaw ?? 1.570796 }
+          : null;
+
+      if (homeCenter && effectiveMetadata.resolution > 0) {
+        const homePx = rosToCanvasPixel(homeCenter.x, homeCenter.y, effectiveMetadata);
+        const boxSizePx = 0.7 / effectiveMetadata.resolution; // 70 x 70 cm visual-only dock box
+        ctx.save();
+        ctx.fillStyle = mode === 'simplified' ? 'rgba(16, 185, 129, 0.14)' : 'rgba(16, 185, 129, 0.18)';
+        ctx.fillRect(homePx.x - boxSizePx / 2, homePx.y - boxSizePx / 2, boxSizePx, boxSizePx);
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = isCompactArena ? 1.5 : 2;
+        ctx.strokeRect(homePx.x - boxSizePx / 2, homePx.y - boxSizePx / 2, boxSizePx, boxSizePx);
+        ctx.setLineDash([]);
+
+        // Center dock marker + 90° heading arrow
+        const dockRadius = isCompactArena ? 10 : 14;
+        ctx.beginPath();
+        ctx.arc(homePx.x, homePx.y, dockRadius, 0, Math.PI * 2);
+        ctx.fillStyle = '#059669';
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        if (typeof homeCenter.yaw === 'number') {
+          ctx.save();
+          ctx.translate(homePx.x, homePx.y);
+          ctx.rotate(-homeCenter.yaw);
+          ctx.beginPath();
+          ctx.moveTo(-4, 0);
+          ctx.lineTo(5, 0);
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(7, 0);
+          ctx.lineTo(2, -3.5);
+          ctx.lineTo(2, 3.5);
+          ctx.closePath();
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.fillStyle = mode === 'simplified' ? '#065f46' : '#6ee7b7';
+        ctx.font = isCompactArena ? 'bold 8px sans-serif' : 'bold 10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('HOME', homePx.x, homePx.y - dockRadius - 5);
+        ctx.font = isCompactArena ? 'bold 7px monospace' : '9px monospace';
+        ctx.fillText('70×70 cm', homePx.x, homePx.y + dockRadius + 10);
+        ctx.restore();
+      }
+
       resolvedStations.forEach((st) => {
+        const stNameUpper = (st.name || '').trim().toUpperCase();
+        const stTypeLower = (st.stationType || '').toLowerCase();
+        // Skip HOME (already drawn with 70x70cm visual dock zone) and DiningTable stations (drawn cleanly in Dining Tables layer)
+        if (stNameUpper === 'HOME' || stTypeLower === 'diningtable' || stTypeLower === 'table') {
+          return;
+        }
         const stPx = rosToCanvasPixel(st.worldX, st.worldY, effectiveMetadata);
-        const isPickup =
-          st.stationType === 'Pickup' ||
-          st.stationType === 'Kitchen' ||
-          st.stationType.toLowerCase() === 'pickup' ||
-          st.stationType.toLowerCase() === 'kitchen';
+        const isPickup = stTypeLower === 'pickup' || stTypeLower === 'kitchen';
         ctx.fillStyle = isPickup ? '#0284c7' : '#eab308';
-        drawRoundedRectPath(ctx, stPx.x - 30, stPx.y - 20, 60, 40, 6);
+        const boxW = isCompactArena ? 36 : 60;
+        const boxH = isCompactArena ? 20 : 40;
+        drawRoundedRectPath(ctx, stPx.x - boxW / 2, stPx.y - boxH / 2, boxW, boxH, 5);
         ctx.fill();
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 1.5;
         ctx.stroke();
 
         ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 10px sans-serif';
+        ctx.font = isCompactArena ? 'bold 8px sans-serif' : 'bold 10px sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(st.name, stPx.x, stPx.y + 3);
       });
@@ -790,7 +876,7 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
         ctx.fillText('QUẦY BẾP', kPx.x, kPx.y + 3);
       }
     },
-    [mode, effectiveMetadata, showRawSlam, imageLoaded, mapImage, resolvedStations, kitchenLocation]
+    [mode, effectiveMetadata, showRawSlam, imageLoaded, mapImage, resolvedStations, resolvedWaypoints, kitchenLocation]
   );
 
   // Cache static layers onto an offscreen canvas so 5Hz telemetry / hover doesn't redraw the grid & floorplan
@@ -849,7 +935,8 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
         (Boolean(arrivedTargetNorm) && normalizeTableCode(table.name) === arrivedTargetNorm);
 
       if (mode === 'simplified') {
-        const radius = isSelected ? 24 : 20;
+        const isCompact = width <= 320 && height <= 320;
+        const radius = isCompact ? (isSelected ? 14 : 12) : (isSelected ? 24 : 20);
 
         // Arrival Halo Ring (Amber dashed ring from Figma 6:89)
         if (isArrivedTarget) {
@@ -917,11 +1004,11 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
 
         // Table name text
         ctx.fillStyle = isSelected ? '#1d4ed8' : '#0f172a';
-        ctx.font = 'bold 11px sans-serif';
+        ctx.font = width <= 320 ? 'bold 8px sans-serif' : 'bold 11px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         const shortName = table.name.replace(/^Bàn\s*/i, '');
-        ctx.fillText(`Bàn ${shortName}`, px.x, px.y);
+        ctx.fillText(width <= 320 ? shortName : `Bàn ${shortName}`, px.x, px.y);
       } else {
         // Technical mode table rendering
         let fillColor = '#64748b';
@@ -1013,7 +1100,7 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
         ctx.lineWidth = 1.5;
         ctx.stroke();
 
-        if (typeof wp.theta === 'number' && wp.theta !== 0) {
+        if (typeof wp.theta === 'number') {
           ctx.save();
           ctx.translate(wpPx.x, wpPx.y);
           ctx.rotate(-wp.theta);
@@ -1240,6 +1327,12 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
               <span className="text-xs font-bold text-slate-900 tracking-tight whitespace-nowrap">
                 Bản Đồ Quán &amp; Robot
               </span>
+              {(activeSlamMap?.sourceMapId || activeSlamMap?.mapVersion) && (
+                <span className="text-[11px] px-2 py-0.5 rounded-full bg-cyan-50 text-cyan-700 border border-cyan-200 font-mono font-bold whitespace-nowrap">
+                  {activeSlamMap?.sourceMapId || 'vora_demo'}
+                  {activeSlamMap?.mapVersion ? ` • ${activeSlamMap.mapVersion}` : ''}
+                </span>
+              )}
               {robots && robots.length > 0 && (() => {
                 const activeRobot = (selectedRobotId ? robots.find(r => r.id === selectedRobotId) : null)
                   || robots.find(r => r.status === 'Delivering' || r.status === 'Arrived')
@@ -1323,10 +1416,15 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
                 <span className="text-[11px] font-bold text-slate-100 tracking-wider truncate">
-                  {activeSlamMap?.name || 'Bản Đồ Mặt Bằng Nhà Hàng'}
+                  {activeSlamMap?.sourceMapId || activeSlamMap?.name || 'Bản Đồ Mặt Bằng Nhà Hàng'}
                 </span>
+                {activeSlamMap?.mapVersion && (
+                  <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30 font-mono shrink-0">
+                    {activeSlamMap.mapVersion}
+                  </span>
+                )}
                 <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-mono shrink-0">
-                  {effectiveMetadata.resolution}m/px
+                  {effectiveMetadata.width}×{effectiveMetadata.height}px • {effectiveMetadata.resolution}m/px
                 </span>
                 {robots && robots.length > 0 && (() => {
                   const activeRobot = (selectedRobotId ? robots.find(r => r.id === selectedRobotId) : null)
