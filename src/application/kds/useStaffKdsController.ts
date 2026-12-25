@@ -134,7 +134,7 @@ export function useStaffKdsController() {
     status: "in_progress" | "completed";
     startTime: string;
   } | null>(null);
-  // WF-05 v1.2: Idempotency guards so concurrent Physical DONE + Web CONFIRM_DONE complete a leg at most once
+  // MQTT Contract v1.2: Idempotency guards so concurrent Physical DONE + Web CONFIRM_DONE complete a leg at most once
   const completedDeliveryKeysRef = useRef<Set<string>>(new Set());
   const pendingConfirmDoneRef = useRef<Set<string>>(new Set());
 
@@ -623,7 +623,7 @@ export function useStaffKdsController() {
       }
     };
 
-    // WF-05 v1.2: Sync TABLE_ARRIVED / ARRIVED_AT_TABLE (capture arrivalToken) & TABLE_DELIVERED (Physical DONE + Web CONFIRM_DONE, single-completion idempotency)
+    // MQTT Contract v1.2: Sync TABLE_ARRIVED / ARRIVED_AT_TABLE (capture arrivalToken) & TABLE_DELIVERED (Physical DONE + Web CONFIRM_DONE, single-completion idempotency)
     const handleRobotHardwareEvent = (payload: any) => {
       const eventName = String(payload?.eventName || payload?.event || "").toUpperCase();
       const isArrivalEvent = eventName === "TABLE_ARRIVED" || eventName === "ARRIVED_AT_TABLE";
@@ -1730,7 +1730,7 @@ export function useStaffKdsController() {
     }
   };
 
-  // WF-05 v1.2 Confirmation Handler: POST /api/v1/tasks/{id}/confirm-done (with concurrent Physical+Web DONE idempotency)
+  // MQTT Contract v1.2 Confirmation Handler: POST /api/v1/tasks/{id}/confirm-done (with concurrent Physical+Web DONE idempotency)
   const handleConfirmNextTable = async (_viaHardwareButton: boolean = false) => {
     if (!activeSequence) return;
     const currentLeg = activeSequence.legs[activeSequence.currentLegIndex];
@@ -1783,7 +1783,7 @@ export function useStaffKdsController() {
         return;
       }
 
-      // WF-05 v1.2: BE returns 202 Accepted; final completion & button lock occur on TABLE_DELIVERED event
+      // MQTT Contract v1.2: BE returns 202 Accepted; final completion & button lock occur on TABLE_DELIVERED event
       showToast(
         `Đã gửi lệnh CONFIRM_DONE tới robot tại ${tableId}. Đang chờ robot xác nhận TABLE_DELIVERED...`,
         "success",

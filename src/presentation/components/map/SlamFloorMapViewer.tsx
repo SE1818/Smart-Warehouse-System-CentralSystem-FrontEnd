@@ -1135,7 +1135,7 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
     // =========================================================================
     resolvedRobots.forEach((robot) => {
       if (robot.worldX === undefined || robot.worldY === undefined) return;
-      // WF-05 v1.2: Never render robot marker at default (0,0) or when localizationValid !== true
+      // MQTT Contract v1.2: Never render robot marker at default (0,0) or when localizationValid !== true
       if (robot.localizationValid !== true) return;
       const robotPx = rosToCanvasPixel(robot.worldX, robot.worldY, effectiveMetadata);
       const normStatus = (robot.status || '').toLowerCase();

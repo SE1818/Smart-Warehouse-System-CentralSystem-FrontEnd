@@ -481,7 +481,7 @@ export const robotService = {
     }
   },
 
-  // WF-05 v1.2: Confirm DONE at Table via MQTT (POST /api/v1/tasks/{id}/confirm-done)
+  // MQTT Contract v1.2: Confirm DONE at Table via MQTT (POST /api/v1/tasks/{id}/confirm-done)
   async confirmDone(req: ConfirmDoneRequest): Promise<ConfirmDoneResponse> {
     try {
       const targetId = req.taskId || req.deliveryId;

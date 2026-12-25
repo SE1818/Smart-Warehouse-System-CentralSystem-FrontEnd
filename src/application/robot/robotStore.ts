@@ -283,7 +283,7 @@ export const useRobotStore = create<RobotState>((set, get) => {
       connection.on('ReceiveRobotStatusChanged', handleRobotStatusPayload);
       connection.on('RobotStatusUpdated', handleRobotStatusPayload);
 
-      // WF-05 v1.2: Live hardware state, G_READY, safety lock, and telemetry validity from MQTT bridge
+      // MQTT Contract v1.2: Live hardware state, G_READY, safety lock, and telemetry validity from MQTT bridge
       connection.on('RobotHardwareStateUpdated', (data: {
         robotId: string;
         hardwareRobotId?: string;
