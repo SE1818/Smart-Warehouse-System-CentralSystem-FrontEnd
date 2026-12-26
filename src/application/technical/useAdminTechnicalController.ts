@@ -16,6 +16,12 @@ import { fixMojibake, getUserInitials } from '@/shared/utils/textUtils';
 import { extractRobotXY } from '@/domain/services/spatialCoordinateService';
 import { useRobotStore } from '@/application/robot/robotStore';
 import { robotService } from '@/infrastructure/api/robotApi';
+import { robotMonitorService } from '@/infrastructure/api/robotMonitorApi';
+import {
+  INITIAL_ESTOP_STATE,
+  resolveEmergencyStopTarget,
+  type EStopDispatchState,
+} from './emergencyStop';
 import {
   fleetService,
   missionService,
@@ -40,6 +46,8 @@ export function useAdminTechnicalController() {
   const [isSimulationRunning, setIsSimulationRunning] = useState(false);
   const [selectedAmr, setSelectedAmr] = useState<AMRNode | null>(null);
   const [emergencyStop, setEmergencyStop] = useState(false);
+  const [eStopState, setEStopState] = useState<EStopDispatchState>(INITIAL_ESTOP_STATE);
+  const eStopInFlightRef = useRef(false);
   const [_loading, setLoading] = useState(true);
   const [missionToCancel, setMissionToCancel] = useState<{
     id: string;
@@ -840,6 +848,103 @@ export function useAdminTechnicalController() {
     setSelectedAmr(null);
   };
 
+  // Watch real RobotCommandAck events: only mark robot_acked/robot_rejected when commandId matches the exact E-Stop command we sent.
+  useEffect(() => {
+    if (!eStopState.commandId || !eStopState.targetRobotId) return;
+    if (eStopState.phase !== 'requested') return;
+    const matched = storeRobots.find(
+      (r) =>
+        r.id.toLowerCase() === eStopState.targetRobotId!.toLowerCase() ||
+        (eStopState.targetRobotName && r.name.toLowerCase() === eStopState.targetRobotName.toLowerCase())
+    );
+    const ack = matched?.lastCommandAck;
+    if (!ack || !ack.commandId) return;
+    if (ack.commandId.toLowerCase() !== eStopState.commandId.toLowerCase()) return;
+
+    setEStopState((prev) => ({
+      ...prev,
+      phase: ack.accepted ? 'robot_acked' : 'robot_rejected',
+      ackCode: ack.code ?? null,
+      ackMessage: ack.message ?? null,
+      ackTimestamp: ack.timestamp,
+      ackSessionId: ack.sessionId ?? null,
+    }));
+  }, [storeRobots, eStopState.commandId, eStopState.targetRobotId, eStopState.targetRobotName, eStopState.phase]);
+
+  // Action: Send EMERGENCY_STOP command (STOP-only; never toggles to unlock/restore and never runs automatically)
+  const handleEmergencyStop = useCallback(async () => {
+    if (eStopInFlightRef.current) return;
+
+    const target = resolveEmergencyStopTarget(selectedAmr, rawRobots, tenantSlug);
+    if (!target.ok || !target.robotId) {
+      const errorMessage = target.error || 'Không xác định được ID robot hợp lệ.';
+      setEStopState({
+        phase: 'api_error',
+        errorMessage,
+        requestedAtUtc: new Date().toISOString(),
+      });
+      showToast(`Lỗi gửi E-Stop: ${errorMessage}`, 'warning');
+      return;
+    }
+
+    eStopInFlightRef.current = true;
+    const issuedBy = currentUser?.email || currentUser?.name || 'technical-web';
+    const requestStartedUtc = new Date().toISOString();
+
+    setEStopState({
+      phase: 'sending',
+      targetRobotId: target.robotId,
+      targetRobotName: target.robotName,
+      requestedAtUtc: requestStartedUtc,
+    });
+
+    try {
+      const response = await robotMonitorService.emergencyStop(target.robotId, issuedBy);
+      const data = response.data;
+      setEmergencyStop(true);
+      setEStopState({
+        phase: 'requested',
+        targetRobotId: data?.robotId || target.robotId,
+        targetRobotName: data?.robotName || target.robotName,
+        commandId: data?.commandId,
+        sessionId: data?.sessionId ?? null,
+        issuedAt: data?.issuedAt ?? null,
+        expiresAt: data?.expiresAt ?? null,
+        httpStatus: response.status,
+        mqttPublished: data?.mqttPublish ? data.mqttPublish.published : null,
+        mqttPublishReason: data?.mqttPublish?.reason ?? null,
+        mqttQos: data?.mqttPublish?.qos ?? null,
+        mqttRetain: data?.mqttPublish?.retain ?? null,
+        requestedAtUtc: requestStartedUtc,
+      });
+      showToast(
+        `Đã gửi yêu cầu E-Stop (${data?.commandId || 'no-id'}) tới ${target.robotName}. Chưa có xác nhận command/ack từ robot.`,
+        'warning'
+      );
+    } catch (err: any) {
+      const httpStatus: number | undefined = err?.response?.status;
+      const serverErr =
+        err?.response?.data?.error ||
+        err?.response?.data?.message ||
+        err?.message ||
+        'Không thể gọi API emergency-stop.';
+      setEStopState({
+        phase: 'api_error',
+        targetRobotId: target.robotId,
+        targetRobotName: target.robotName,
+        httpStatus,
+        errorMessage: String(serverErr),
+        requestedAtUtc: requestStartedUtc,
+      });
+      showToast(
+        `Lỗi API E-Stop${httpStatus ? ` (HTTP ${httpStatus})` : ''}: ${serverErr}`,
+        'warning'
+      );
+    } finally {
+      eStopInFlightRef.current = false;
+    }
+  }, [selectedAmr, rawRobots, tenantSlug, currentUser, showToast]);
+
   // Action: Emergency Pause specific AMR
   const handlePauseAmr = async (robotId: string) => {
     const target = amrNodes.find((n) => n.id === robotId);
@@ -946,6 +1051,8 @@ export function useAdminTechnicalController() {
     setSelectedAmr,
     emergencyStop,
     setEmergencyStop,
+    eStopState,
+    handleEmergencyStop,
     missionToCancel,
     setMissionToCancel,
     isCancelingMission,

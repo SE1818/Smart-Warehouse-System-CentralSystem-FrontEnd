@@ -9,7 +9,8 @@ export const TechnicalTopHeader: React.FC<{ ctrl: AdminTechnicalController }> = 
     isSimulationRunning,
     setIsSimulationRunning,
     emergencyStop,
-    setEmergencyStop,
+    eStopState,
+    handleEmergencyStop,
     showToast,
     currentUser,
     tenantSlug,
@@ -100,47 +101,120 @@ export const TechnicalTopHeader: React.FC<{ ctrl: AdminTechnicalController }> = 
 
           <button
             type="button"
+            disabled={eStopState?.phase === 'sending'}
             onClick={() => {
-              setEmergencyStop((prev) => !prev);
-              showToast(
-                emergencyStop
-                  ? 'Khôi phục vận hành đội xe bình thường!'
-                  : 'CẢNH BÁO: ĐÃ KÍCH HOẠT DỪNG KHẨN CẤP TOÀN BỘ AMR!',
-                emergencyStop ? 'success' : 'warning'
-              );
+              void handleEmergencyStop();
             }}
-            className={`h-8 px-3 rounded-lg text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-              emergencyStop
-                ? 'bg-emerald-600 hover:bg-emerald-700'
-                : 'bg-rose-600 hover:bg-rose-700'
+            className={`h-8 px-3 rounded-lg text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors bg-rose-600 hover:bg-rose-700 ${
+              eStopState?.phase === 'sending' ? 'opacity-60 cursor-wait' : 'cursor-pointer'
             }`}
-            title={emergencyStop ? 'Khôi phục vận hành' : 'Dừng khẩn cấp toàn bộ AMR'}
+            title="Gửi lệnh EMERGENCY_STOP (chỉ dừng khẩn cấp, không mở khóa/khôi phục)"
           >
             <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
             <span className="hidden sm:inline">
-              {emergencyStop ? 'Khôi phục vận hành' : 'E-Stop'}
+              {eStopState?.phase === 'sending' ? 'Đang gửi E-Stop...' : 'E-Stop'}
             </span>
-            <span className="sm:hidden">{emergencyStop ? 'Khôi phục' : 'E-Stop'}</span>
+            <span className="sm:hidden">{eStopState?.phase === 'sending' ? '...' : 'E-Stop'}</span>
           </button>
         </div>
       </header>
 
-      {/* Emergency Stop Top Banner */}
-      {emergencyStop && (
-        <div className="bg-rose-50 border-b border-rose-200 px-5 py-2 text-rose-800 text-xs font-medium flex items-center justify-between gap-2 shrink-0">
+      {/* Distinct 3-state E-Stop feedback banner (API error / Requested awaiting robot ACK / Robot Command ACK) */}
+      {eStopState?.phase === 'api_error' && (
+        <div
+          role="alert"
+          data-testid="estop-status-api-error"
+          className="bg-rose-50 border-b border-rose-300 px-5 py-2 text-rose-900 text-xs font-medium flex flex-wrap items-center justify-between gap-2 shrink-0"
+        >
           <div className="flex items-center gap-2 min-w-0">
-            <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0" />
-            <span className="truncate">
-              Đang dừng khẩn cấp (E-Stop). Mọi robot AMR đã phanh dừng tại chỗ.
+            <ShieldAlert className="w-4 h-4 text-rose-700 shrink-0" />
+            <span>
+              <strong>Lỗi API E-Stop</strong>
+              {eStopState.httpStatus ? ` (HTTP ${eStopState.httpStatus})` : ''}: {eStopState.errorMessage || 'Yêu cầu thất bại.'}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => setEmergencyStop(false)}
-            className="px-2.5 py-1 rounded-md bg-rose-600 text-white hover:bg-rose-700 text-xs cursor-pointer font-semibold shrink-0"
-          >
-            Khôi phục ngay
-          </button>
+          <span className="text-[11px] font-mono text-rose-700 shrink-0">
+            Chưa gửi được lệnh • {eStopState.requestedAtUtc || ''}
+          </span>
+        </div>
+      )}
+
+      {eStopState?.phase === 'requested' && (
+        <div
+          role="status"
+          data-testid="estop-status-requested"
+          className="bg-amber-50 border-b border-amber-300 px-5 py-2 text-amber-950 text-xs font-medium flex flex-col gap-0.5 shrink-0"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0" />
+              <span>
+                <strong>Đã gửi yêu cầu E-Stop — Chờ xác nhận từ robot</strong>
+                {eStopState.httpStatus ? ` (HTTP ${eStopState.httpStatus})` : ''}
+                {eStopState.commandId ? ` • commandId: ${eStopState.commandId}` : ''}
+                {eStopState.sessionId ? ` • sessionId: ${eStopState.sessionId}` : ''}
+                {typeof eStopState.mqttPublished === 'boolean'
+                  ? ` • MQTT publish: ${eStopState.mqttPublished ? 'OK (PUBACK)' : `FAILED (${eStopState.mqttPublishReason || 'error'})`}`
+                  : ''}
+              </span>
+            </div>
+            <span className="text-[11px] font-mono text-amber-800 shrink-0">
+              {eStopState.requestedAtUtc || ''}
+            </span>
+          </div>
+          <div className="text-[11px] text-amber-800 pl-6">
+            Lưu ý: HTTP thành công, PUBACK hay trạng thái EmergencyStopped có sẵn đều chưa chứng minh robot đã thực hiện lệnh mới (đang chờ command/ack khớp commandId).
+          </div>
+        </div>
+      )}
+
+      {eStopState?.phase === 'robot_acked' && (
+        <div
+          role="status"
+          data-testid="estop-status-acked"
+          className="bg-emerald-50 border-b border-emerald-300 px-5 py-2 text-emerald-950 text-xs font-medium flex flex-wrap items-center justify-between gap-2 shrink-0"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <ShieldAlert className="w-4 h-4 text-emerald-700 shrink-0" />
+            <span>
+              <strong>Robot đã xác nhận E-Stop (command/ack accepted=true)</strong>
+              {eStopState.commandId ? ` • commandId: ${eStopState.commandId}` : ''}
+              {eStopState.ackSessionId ? ` • sessionId: ${eStopState.ackSessionId}` : ''}
+              {eStopState.ackCode ? ` • code: ${eStopState.ackCode}` : ''}
+            </span>
+          </div>
+          <span className="text-[11px] font-mono text-emerald-800 shrink-0">
+            {eStopState.ackTimestamp || ''}
+          </span>
+        </div>
+      )}
+
+      {eStopState?.phase === 'robot_rejected' && (
+        <div
+          role="alert"
+          data-testid="estop-status-rejected"
+          className="bg-rose-50 border-b border-rose-300 px-5 py-2 text-rose-950 text-xs font-medium flex flex-wrap items-center justify-between gap-2 shrink-0"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <ShieldAlert className="w-4 h-4 text-rose-700 shrink-0" />
+            <span>
+              <strong>Robot từ chối lệnh E-Stop (command/ack accepted=false)</strong>
+              {eStopState.commandId ? ` • commandId: ${eStopState.commandId}` : ''}
+              {eStopState.ackCode ? ` • code: ${eStopState.ackCode}` : ''}
+            </span>
+          </div>
+          <span className="text-[11px] font-mono text-rose-800 shrink-0">
+            {eStopState.ackTimestamp || ''}
+          </span>
+        </div>
+      )}
+
+      {emergencyStop && (!eStopState || eStopState.phase === 'idle') && (
+        <div className="bg-rose-50 border-b border-rose-200 px-5 py-2 text-rose-800 text-xs font-medium flex items-center gap-2 shrink-0">
+          <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0" />
+          <span className="truncate">
+            Trạng thái E-Stop đang bật trên giao diện (chưa có xác nhận command/ack mới từ robot).
+          </span>
         </div>
       )}
     </>

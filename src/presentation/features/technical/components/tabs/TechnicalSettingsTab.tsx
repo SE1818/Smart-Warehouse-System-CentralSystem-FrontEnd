@@ -7,8 +7,8 @@ export const TechnicalSettingsTab: React.FC<{ ctrl: AdminTechnicalController }> 
     setActiveSubTab,
     isSimulationRunning,
     setIsSimulationRunning,
-    emergencyStop,
-    setEmergencyStop,
+    eStopState,
+    handleEmergencyStop,
     showToast,
     currentUser,
     tenantSlug,
@@ -158,27 +158,20 @@ export const TechnicalSettingsTab: React.FC<{ ctrl: AdminTechnicalController }> 
 
                       <button
                         type="button"
+                        disabled={eStopState?.phase === 'sending'}
                         onClick={() => {
-                          setEmergencyStop((prev) => !prev);
-                          showToast(
-                            emergencyStop
-                              ? 'Khôi phục vận hành đội xe bình thường!'
-                              : 'CẢNH BÁO: ĐÃ KÍCH HOẠT DỪNG KHẨN CẤP TOÀN BỘ AMR!',
-                            emergencyStop ? 'success' : 'warning'
-                          );
+                          void handleEmergencyStop();
                         }}
-                        className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2.5 ${
-                          emergencyStop
-                            ? 'bg-emerald-600 border-emerald-500 hover:bg-emerald-700 text-white'
-                            : 'bg-rose-50 border-rose-200 hover:bg-rose-100 text-rose-800'
+                        className={`p-2.5 rounded-xl border text-left transition-all flex items-center justify-between gap-2.5 bg-rose-50 border-rose-200 hover:bg-rose-100 text-rose-800 ${
+                          eStopState?.phase === 'sending' ? 'opacity-60 cursor-wait' : 'cursor-pointer'
                         }`}
                       >
                         <div>
                           <div className="font-bold">
-                            {emergencyStop ? 'Khôi Phục Từ Trạng Thái E-Stop' : 'Kích Hoạt Dừng Khẩn Cấp (E-Stop)'}
+                            {eStopState?.phase === 'sending' ? 'Đang Gửi Lệnh Dừng Khẩn Cấp...' : 'Gửi Lệnh Dừng Khẩn Cấp (E-Stop)'}
                           </div>
                           <div className="text-xs opacity-85">
-                            {emergencyStop ? 'Toàn đội xe đang khóa phanh dừng' : 'Phanh dừng ngay lập tức toàn bộ AMR'}
+                            Chỉ gửi EMERGENCY_STOP (không mở khóa hay khôi phục)
                           </div>
                         </div>
                         <AlertTriangle className="w-4 h-4 shrink-0" />

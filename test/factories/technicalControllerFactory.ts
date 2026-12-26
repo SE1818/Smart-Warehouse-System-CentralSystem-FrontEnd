@@ -64,6 +64,9 @@ export function createMockTechnicalController(
     handleOpenMaintenanceModal: vi.fn(),
     loadData: vi.fn().mockResolvedValue(undefined),
     handlePauseAmr: vi.fn(),
+    emergencyStop: false,
+    eStopState: { phase: 'idle' },
+    handleEmergencyStop: vi.fn().mockResolvedValue(undefined),
   };
 
   return { ...base, ...overrides } as unknown as AdminTechnicalController;

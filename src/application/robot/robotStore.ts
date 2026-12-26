@@ -40,6 +40,15 @@ export interface MonitorRobot extends Robot {
     accelerationMps2?: (number | null)[] | null;
     gyroRadS?: (number | null)[] | null;
   } | null;
+  lastCommandAck?: {
+    commandId?: string | null;
+    sessionId?: string | null;
+    accepted: boolean;
+    code?: string | null;
+    message?: string | null;
+    commandState?: string | null;
+    timestamp: string;
+  } | null;
 }
 
 interface RobotState {
@@ -396,6 +405,37 @@ export const useRobotStore = create<RobotState>((set, get) => {
             livePose: data.isOnline === false ? undefined : next[idx].livePose,
             socValid: data.isOnline === false ? false : (typeof data.socValid === 'boolean' ? data.socValid : next[idx].socValid),
             emergencyStopped: data.hardwareState === 'EmergencyStopped' ? true : next[idx].emergencyStopped,
+          };
+          return { robots: next };
+        });
+      });
+
+      connection.on('RobotCommandAck', (data: {
+        robotId: string;
+        hardwareRobotId?: string;
+        commandId?: string | null;
+        sessionId?: string | null;
+        accepted: boolean;
+        code?: string | null;
+        message?: string | null;
+        commandState?: string | null;
+        timestamp?: string;
+      }) => {
+        set((state) => {
+          const idx = state.robots.findIndex((r) => r.id === data.robotId || r.name === data.hardwareRobotId);
+          if (idx === -1) return {};
+          const next = [...state.robots];
+          next[idx] = {
+            ...next[idx],
+            lastCommandAck: {
+              commandId: data.commandId ?? null,
+              sessionId: data.sessionId ?? null,
+              accepted: data.accepted === true,
+              code: data.code ?? null,
+              message: data.message ?? null,
+              commandState: data.commandState ?? null,
+              timestamp: data.timestamp || new Date().toISOString(),
+            },
           };
           return { robots: next };
         });
