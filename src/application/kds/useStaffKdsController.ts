@@ -623,16 +623,41 @@ export function useStaffKdsController() {
       }
     };
 
-    // MQTT Contract v1.2: Sync TABLE_ARRIVED / ARRIVED_AT_TABLE (capture arrivalToken) & TABLE_DELIVERED (Physical DONE + Web CONFIRM_DONE, single-completion idempotency)
+    // MQTT Contract v1.2: Sync TABLE_ARRIVED / ARRIVED_AT_TABLE, TABLE_DELIVERED, RETURNING_HOME, ARRIVED_HOME & MISSION_COMPLETED
     const handleRobotHardwareEvent = (payload: any) => {
       const eventName = String(payload?.eventName || payload?.event || "").toUpperCase();
       const isArrivalEvent = eventName === "TABLE_ARRIVED" || eventName === "ARRIVED_AT_TABLE";
-      if (!isArrivalEvent && eventName !== "TABLE_DELIVERED") return;
+      const isReturnEvent = eventName === "RETURNING_HOME";
+      const isHomeCompleteEvent = eventName === "ARRIVED_HOME" || eventName === "MISSION_COMPLETED";
+      if (!isArrivalEvent && eventName !== "TABLE_DELIVERED" && !isReturnEvent && !isHomeCompleteEvent) return;
       let parsedBody: any = {};
       try {
         if (typeof payload?.payload === "string") parsedBody = JSON.parse(payload.payload);
       } catch {
         // ignore
+      }
+
+      if (isReturnEvent) {
+        setMissionPhase("returning");
+        return;
+      }
+
+      if (isHomeCompleteEvent) {
+        const homeReached = parsedBody?.homeReached !== false;
+        if (homeReached) {
+          setMissionPhase("idle");
+          setActiveSequence(null);
+          completedDeliveryKeysRef.current.clear();
+          pendingConfirmDoneRef.current.clear();
+          setRobots((prev) =>
+            prev.map((r) =>
+              payload?.hardwareRobotId && r.code === payload.hardwareRobotId
+                ? { ...r, status: "Idle", currentZone: parsedBody?.currentWaypoint || "HOME" }
+                : r,
+            ),
+          );
+        }
+        return;
       }
       const missionId = String(parsedBody?.missionId || payload?.missionId || "");
       const deliveryId = String(parsedBody?.deliveryId || payload?.deliveryId || "");

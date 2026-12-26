@@ -408,7 +408,10 @@ export const robotService = {
 
     try {
 
-      const response = await apiClient.get<SlamMapWaypointDto[]>('/v1/robots/map/waypoints');
+      const response = await apiClient.get<SlamMapWaypointDto[]>('/v1/robots/map/waypoints', {
+        params: { _t: Date.now() },
+        headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache' },
+      });
 
       if (response.data && Array.isArray(response.data) && response.data.length > 0) {
 

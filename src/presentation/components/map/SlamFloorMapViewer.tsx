@@ -1002,13 +1002,46 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
         ctx.lineWidth = 1.5;
         ctx.stroke();
 
-        // Table name text
-        ctx.fillStyle = isSelected ? '#1d4ed8' : '#0f172a';
-        ctx.font = width <= 320 ? 'bold 8px sans-serif' : 'bold 11px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
+        // Table name text + +90° heading arrow on compact arena
         const shortName = table.name.replace(/^Bàn\s*/i, '');
-        ctx.fillText(width <= 320 ? shortName : `Bàn ${shortName}`, px.x, px.y);
+        if (width <= 320) {
+          const matchedWp = resolvedWaypoints.find(
+            (w) => (w.name || w.id || '').trim().toUpperCase() === shortName.trim().toUpperCase()
+          );
+          const tableYaw = typeof matchedWp?.theta === 'number' ? matchedWp.theta : 1.570796;
+          ctx.save();
+          ctx.translate(px.x, px.y);
+          ctx.rotate(-tableYaw);
+          ctx.beginPath();
+          ctx.moveTo(-4, 0);
+          ctx.lineTo(5, 0);
+          ctx.strokeStyle = '#1d4ed8';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(7, 0);
+          ctx.lineTo(2, -3.5);
+          ctx.lineTo(2, 3.5);
+          ctx.closePath();
+          ctx.fillStyle = '#1d4ed8';
+          ctx.fill();
+          ctx.restore();
+
+          ctx.font = 'bold 8px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'bottom';
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+          ctx.strokeText(shortName, px.x, px.y - radius - 3);
+          ctx.fillStyle = isSelected ? '#1d4ed8' : '#0f172a';
+          ctx.fillText(shortName, px.x, px.y - radius - 3);
+        } else {
+          ctx.fillStyle = isSelected ? '#1d4ed8' : '#0f172a';
+          ctx.font = 'bold 11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`Bàn ${shortName}`, px.x, px.y);
+        }
       } else {
         // Technical mode table rendering
         let fillColor = '#64748b';
@@ -1038,20 +1071,33 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
           ctx.stroke();
         }
 
+        const isCompactTech = width <= 320 && height <= 320;
+        const techRadius = isCompactTech ? 10 : 16;
         ctx.beginPath();
-        ctx.arc(px.x, px.y, 16, 0, Math.PI * 2);
-        ctx.fillStyle = fillColor;
+        ctx.arc(px.x, px.y, techRadius, 0, Math.PI * 2);
+        ctx.fillStyle = isCompactTech && table.status === 'empty' ? '#1d4ed8' : fillColor;
         ctx.fill();
         ctx.strokeStyle = isSelected ? '#ffffff' : ringColor;
-        ctx.lineWidth = isSelected ? 2 : 1;
+        ctx.lineWidth = isSelected ? 2 : 1.5;
         ctx.stroke();
 
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 10px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
         const shortName = table.name.replace(/^Bàn\s*/i, '');
-        ctx.fillText(shortName, px.x, px.y);
+        if (isCompactTech) {
+          ctx.font = 'bold 8px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'bottom';
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+          ctx.strokeText(shortName, px.x, px.y - techRadius - 3);
+          ctx.fillStyle = '#0f172a';
+          ctx.fillText(shortName, px.x, px.y - techRadius - 3);
+        } else {
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 10px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(shortName, px.x, px.y);
+        }
       }
     });
 
@@ -1068,6 +1114,7 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
       resolvedWaypoints.forEach((wp) => {
         if (wp.worldX === undefined || wp.worldY === undefined) return;
         const wpKey = (wp.name || '').trim().toUpperCase();
+        if (wpKey === 'HOME') return; // Already rendered with 70x70cm visual dock box + +90° arrow
         if (wpKey && drawnWaypoints.has(wpKey)) return;
         if (wpKey) drawnWaypoints.add(wpKey);
         const wpPx = rosToCanvasPixel(wp.worldX, wp.worldY, effectiveMetadata);
