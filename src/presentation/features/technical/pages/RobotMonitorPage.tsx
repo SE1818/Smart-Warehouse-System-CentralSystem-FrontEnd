@@ -159,15 +159,30 @@ export function RobotMonitorPage({ embedded = false }: RobotMonitorPageProps = {
                   <div className="grid grid-cols-2 gap-2 text-xs font-bold text-slate-600 bg-slate-50/50 p-2.5 rounded-xl border border-slate-200/40">
                     <div className="space-y-0.5">
                       <span className="text-slate-400 block text-[11px] uppercase tracking-wider">Vị trí</span>
-                      <span>X: {r.currentX ?? 0}, Y: {r.currentY ?? 0}</span>
+                      <span>{r.poseValid ? `X: ${r.currentX ?? 0}, Y: ${r.currentY ?? 0}` : 'Chưa có định vị hợp lệ'}</span>
                     </div>
                     <div className="space-y-0.5">
                       <span className="text-slate-400 block text-[11px] uppercase tracking-wider">Phần trăm Pin</span>
                       <span className="flex items-center gap-1">
                         <Battery className="w-3.5 h-3.5 text-slate-400" />
-                        {r.batteryLevel !== undefined ? `${r.batteryLevel.toFixed(0)}%` : '—'}
+                        {r.socValid && r.batteryLevel !== undefined ? `${r.batteryLevel.toFixed(0)}%` : 'Chưa đo SOC'}
                       </span>
                     </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5 text-[11px] font-bold">
+                    <span className={`px-2 py-0.5 rounded-full border ${r.isOnline ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'}`}>
+                      Kết nối: {r.isOnline ? 'Online' : 'Offline'}
+                    </span>
+                    <span className={`px-2 py-0.5 rounded-full border ${(r.emergencyStopped || r.motionLocked) ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}`}>
+                      An toàn: {(r.emergencyStopped || r.motionLocked) ? 'Khóa (E-Stop)' : 'Bình thường'}
+                    </span>
+                    <span className={`px-2 py-0.5 rounded-full border ${r.dispatchReady ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
+                      Điều phối: {r.dispatchReady ? 'Sẵn sàng' : 'Chưa sẵn sàng'}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-400 font-semibold">
+                    Heartbeat: {r.lastHeartbeatAt ? new Date(r.lastHeartbeatAt).toLocaleTimeString('vi-VN') : '—'} • Telemetry: {r.lastTelemetryAt ? new Date(r.lastTelemetryAt).toLocaleTimeString('vi-VN') : '—'}
                   </div>
 
                   <div className="flex justify-between items-center text-xs text-slate-400 font-semibold pt-1 border-t border-slate-100">

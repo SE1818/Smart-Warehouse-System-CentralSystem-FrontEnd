@@ -743,6 +743,9 @@ export function useAdminTechnicalController() {
           voltageValid: typeof match.voltageValid === 'boolean' ? match.voltageValid : node.voltageValid,
           voltage: match.voltage !== undefined ? match.voltage : node.voltage,
           localizationValid: typeof match.localizationValid === 'boolean' ? match.localizationValid : node.localizationValid,
+          poseValid: match.poseValid === true,
+          lastHeartbeatAt: match.lastHeartbeatAt ?? node.lastHeartbeatAt,
+          lastTelemetryAt: match.lastTelemetryAt ?? node.lastTelemetryAt,
           mission: isEstop
             ? `Đang khóa an toàn${match.errorReason ? ` (${match.errorReason})` : ''}`
             : !isReady

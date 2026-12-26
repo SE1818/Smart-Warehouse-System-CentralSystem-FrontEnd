@@ -103,6 +103,9 @@ export interface AMRNode {
   voltageValid?: boolean;
   voltage?: number | null;
   localizationValid?: boolean;
+  poseValid?: boolean;
+  lastHeartbeatAt?: string | null;
+  lastTelemetryAt?: string | null;
   battery: number;
   x: number;
   y: number;

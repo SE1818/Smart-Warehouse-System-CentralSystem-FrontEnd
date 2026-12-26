@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import * as signalR from '@microsoft/signalr';
 import { robotService, normalizeRobotStatus } from '@/infrastructure/api/robotApi';
-import { resolveBaseUrl, resolveEdgeBaseUrl, getValidAuthTokenOrRefresh, handleSignalR401, isUnauthorizedError } from '@/infrastructure/http/apiClient';
+import apiClient, { resolveBaseUrl, resolveEdgeBaseUrl, getValidAuthTokenOrRefresh, handleSignalR401, isUnauthorizedError } from '@/infrastructure/http/apiClient';
 import { sqliteService } from '@/infrastructure/persistence/sqliteService';
 import { edgeSyncService } from '@/infrastructure/persistence/edgeSyncService';
 import type { Robot } from '@/domain/entities/robot';
@@ -29,6 +29,9 @@ export interface MonitorRobot extends Robot {
   socValid?: boolean;
   voltageValid?: boolean;
   voltage?: number | null;
+  lastHeartbeatAt?: string | null;
+  lastTelemetryAt?: string | null;
+  poseValid?: boolean;
 }
 
 interface RobotState {
@@ -85,6 +88,32 @@ export const useRobotStore = create<RobotState>((set, get) => {
           currentX: r.x,
           currentY: r.y,
           batteryLevel: r.battery,
+          // Stored DB position/SOC is NOT live data: valid only after real telemetry of the current session.
+          poseValid: false,
+          socValid: false,
+          isOnline: false,
+          dispatchReady: false,
+        }));
+        // Hydrate connection/readiness/validity from the read-only BE session snapshot (no command is sent).
+        await Promise.all(mapped.map(async (r) => {
+          try {
+            const res = await apiClient.get(`/v1/robots/${encodeURIComponent(r.id)}/connection`);
+            const c: any = res.data;
+            r.isOnline = c.isOnline === true;
+            r.dispatchReady = c.dispatchReady === true;
+            r.dispatchBlockReason = c.dispatchBlockReason;
+            r.hardwareState = c.hardwareState ?? r.hardwareState;
+            r.emergencyStopped = c.emergencyStopped === true || r.status === 'EmergencyStopped';
+            r.motionLocked = c.motionLocked === true || r.emergencyStopped;
+            r.lastHeartbeatAt = c.lastHeartbeatAt ?? null;
+            r.lastTelemetryAt = c.lastTelemetryAt ?? null;
+            r.poseValid = c.poseValid === true;
+            r.socValid = c.socValid === true;
+            r.localizationValid = c.poseValid === true;
+          } catch {
+            r.emergencyStopped = r.status === 'EmergencyStopped';
+            r.motionLocked = r.emergencyStopped;
+          }
         }));
         set({ robots: mapped });
         get().addLog(`Đã đồng bộ thông tin của ${mapped.length} robot AMR từ database.`, 'success');
@@ -293,6 +322,10 @@ export const useRobotStore = create<RobotState>((set, get) => {
         dispatchReady?: boolean;
         dispatchBlockReason?: string;
         errorReason?: string | null;
+        lastHeartbeatAt?: string | null;
+        lastTelemetryAt?: string | null;
+        poseValid?: boolean;
+        socValid?: boolean;
       }) => {
         set((state) => {
           const idx = state.robots.findIndex((r) => r.id === data.robotId || r.name === data.hardwareRobotId);
@@ -306,6 +339,10 @@ export const useRobotStore = create<RobotState>((set, get) => {
             dispatchReady: typeof data.dispatchReady === 'boolean' ? data.dispatchReady : next[idx].dispatchReady,
             dispatchBlockReason: data.dispatchBlockReason ?? next[idx].dispatchBlockReason,
             errorReason: data.errorReason !== undefined ? data.errorReason : next[idx].errorReason,
+            lastHeartbeatAt: data.lastHeartbeatAt !== undefined ? data.lastHeartbeatAt : next[idx].lastHeartbeatAt,
+            lastTelemetryAt: data.lastTelemetryAt !== undefined ? data.lastTelemetryAt : next[idx].lastTelemetryAt,
+            poseValid: typeof data.poseValid === 'boolean' ? data.poseValid : next[idx].poseValid,
+            socValid: typeof data.socValid === 'boolean' ? data.socValid : next[idx].socValid,
             emergencyStopped: data.hardwareState === 'EmergencyStopped' ? true : next[idx].emergencyStopped,
           };
           return { robots: next };
@@ -352,6 +389,8 @@ export const useRobotStore = create<RobotState>((set, get) => {
           next[idx] = {
             ...next[idx],
             localizationValid: typeof data.localizationValid === 'boolean' ? data.localizationValid : next[idx].localizationValid,
+            poseValid: typeof data.localizationValid === 'boolean' ? data.localizationValid : next[idx].poseValid,
+            lastTelemetryAt: new Date().toISOString(),
             currentX: data.localizationValid && typeof data.x === 'number' ? data.x : next[idx].currentX,
             currentY: data.localizationValid && typeof data.y === 'number' ? data.y : next[idx].currentY,
             socValid: typeof data.socValid === 'boolean' ? data.socValid : next[idx].socValid,

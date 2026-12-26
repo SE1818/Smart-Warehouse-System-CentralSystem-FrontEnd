@@ -121,6 +121,17 @@ export const TechnicalRobotsTab: React.FC<{ ctrl: AdminTechnicalController }> = 
                                   ? 'OFFLINE'
                                   : robot.status.toUpperCase()}
                               </span>
+                              <div className="mt-1 flex flex-wrap gap-1 text-[10px] font-bold">
+                                <span className={`px-1.5 py-0.5 rounded border ${robot.isOnline ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'}`}>
+                                  Kết nối: {robot.isOnline ? 'Online' : 'Offline'}
+                                </span>
+                                <span className={`px-1.5 py-0.5 rounded border ${robot.dispatchReady ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
+                                  Điều phối: {robot.dispatchReady ? 'Sẵn sàng' : 'Chưa sẵn sàng'}
+                                </span>
+                                <span className="px-1.5 py-0.5 rounded border bg-slate-50 text-slate-500 border-slate-200">
+                                  Vị trí: {robot.poseValid ? 'hợp lệ' : 'chưa có'}
+                                </span>
+                              </div>
                             </td>
                             <td className="py-3 px-3">
                               {robot.socValid ? (
