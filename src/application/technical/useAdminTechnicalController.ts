@@ -13,6 +13,7 @@ import type {
 } from '@/domain/entities/table';
 import type { MissionStatsDto } from '@/domain/entities/kds';
 import { fixMojibake, getUserInitials } from '@/shared/utils/textUtils';
+import { extractRobotXY } from '@/domain/services/spatialCoordinateService';
 import { useRobotStore } from '@/application/robot/robotStore';
 import { robotService } from '@/infrastructure/api/robotApi';
 import {
@@ -678,10 +679,12 @@ export function useAdminTechnicalController() {
         const idx = updated.findIndex((r) => r.id === sr.id || r.code === sr.name || r.name === sr.name);
         if (idx > -1) {
           const normSrStatus = (sr.status || '').toLowerCase().replace(/[-_\s]/g, '');
+          const hasSrMetric = typeof sr.metricX === 'number' && Number.isFinite(sr.metricX) && typeof sr.metricY === 'number' && Number.isFinite(sr.metricY);
           updated[idx] = {
             ...updated[idx],
-            worldX: sr.currentX,
-            worldY: sr.currentY,
+            worldX: hasSrMetric ? sr.metricX : updated[idx].worldX,
+            worldY: hasSrMetric ? sr.metricY : updated[idx].worldY,
+            yaw: typeof sr.yaw === 'number' && Number.isFinite(sr.yaw) ? sr.yaw : updated[idx].yaw,
             battery: sr.batteryLevel,
             status: (normSrStatus === 'offline'
               ? 'Offline'
@@ -777,18 +780,33 @@ export function useAdminTechnicalController() {
       .filter((r) => isSimulationRunning || !(r.name || r.code || '').toUpperCase().startsWith('VORA-SIM'))
       .map((r) => {
         const sr = storeRobots.find((s) => s.id === r.id || s.name === r.name);
+        const isFreshLive =
+          sr?.isOnline === true &&
+          sr?.poseValid === true &&
+          sr?.livePose?.frame === 'map' &&
+          (!sr.lastValidTelemetryAt || Date.now() - new Date(sr.lastValidTelemetryAt).getTime() <= 15000);
+        const resolvedXY = isFreshLive
+          ? extractRobotXY({ localizationValid: true, pose: sr!.livePose })
+          : (sr?.isOnline === true && sr?.livePose === null)
+            ? null
+            : extractRobotXY({ metricX: r.worldX, metricY: r.worldY });
+        const resolvedYaw = isFreshLive
+          ? (sr?.livePose?.yaw ?? sr?.yaw ?? r.yaw)
+          : r.yaw;
         return {
           id: r.id,
           code: r.code,
           name: r.name,
           status: r.status === 'Delivering' || r.status === 'Returning' ? 'Delivering' : r.status === 'SwappingBattery' ? 'SwappingBattery' : (r.status || 'Offline'),
-          battery: r.battery,
+          battery: sr?.socValid ? (sr.batteryLevel ?? r.battery) : r.battery,
           currentZone: r.currentLocation,
-          worldX: sr?.localizationValid ? sr.currentX : r.worldX,
-          worldY: sr?.localizationValid ? sr.currentY : r.worldY,
-          yaw: r.yaw,
+          worldX: resolvedXY?.x,
+          worldY: resolvedXY?.y,
+          yaw: resolvedXY ? resolvedYaw : undefined,
           targetTable: r.targetTable,
-          localizationValid: sr?.localizationValid === true,
+          localizationValid: isFreshLive,
+          isLivePose: isFreshLive,
+          hasSnapshotPose: !isFreshLive && resolvedXY !== null,
         };
       });
   }, [rawRobots, storeRobots, isSimulationRunning]);

@@ -17,8 +17,10 @@ import {
   FileText,
 } from 'lucide-react';
 import type { AdminTechnicalController } from '@/application/technical/useAdminTechnicalController';
+import { useRobotStore } from '@/application/robot/robotStore';
 
 export const TechnicalSidebar: React.FC<{ ctrl: AdminTechnicalController }> = ({ ctrl }) => {
+  const signalrStatus = useRobotStore((s) => s.status);
   const {
     activeSubTab,
     setActiveSubTab,
@@ -114,8 +116,22 @@ export const TechnicalSidebar: React.FC<{ ctrl: AdminTechnicalController }> = ({
               {currentUser?.tenantName || (tenantSlug ? tenantSlug.toUpperCase() : 'VORA Fleet')}
             </span>
             <div className="flex items-center gap-1.5 text-[11px] text-slate-500 font-medium mt-0.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 shrink-0" />
-              <span className="truncate">SignalR trực tuyến</span>
+              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${signalrStatus === 'connected' ? 'bg-emerald-600' : signalrStatus === 'connecting' ? 'bg-amber-500' : 'bg-slate-400'}`} />
+              <span className="truncate">
+                {signalrStatus === 'connected' ? 'SignalR trực tuyến' : signalrStatus === 'connecting' ? 'SignalR đang kết nối...' : 'SignalR ngoại tuyến'}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 text-[11px] text-slate-500 font-medium mt-0.5">
+              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${amrNodes.some((n) => n.isOnline) ? 'bg-emerald-600' : 'bg-slate-400'}`} />
+              <span className="truncate">
+                Robot MQTT: {amrNodes.some((n) => n.isOnline) ? `Online (${amrNodes.filter((n) => n.isOnline).length}/${amrNodes.length})` : `Offline (0/${amrNodes.length})`}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 text-[11px] font-medium mt-0.5">
+              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${emergencyStop || amrNodes.some((n) => n.emergencyStopped || n.motionLocked) ? 'bg-rose-600' : 'bg-emerald-600'}`} />
+              <span className={`truncate ${emergencyStop || amrNodes.some((n) => n.emergencyStopped || n.motionLocked) ? 'text-rose-700 font-semibold' : 'text-slate-500'}`}>
+                An toàn: {emergencyStop || amrNodes.some((n) => n.emergencyStopped || n.motionLocked) ? 'Đang khóa E-Stop' : 'Mở khóa'}
+              </span>
             </div>
           </div>
 

@@ -2735,16 +2735,18 @@ export function useStaffKdsController() {
           (r.code === activeSequence.robotCode || r.name === activeSequence.robotName),
       );
 
+      const hasValidPose = live?.poseValid === true || live?.localizationValid === true;
       return {
         id: r.id,
         code: r.code,
         name: r.name,
         status: isExecutingActiveSeq && currentWorkflowStep === 3 ? "Arrived" : r.status,
-        battery: typeof live?.battery === "number" ? Math.round(live.battery) : r.battery,
+        battery: live?.socValid && typeof live?.batteryLevel === "number" ? Math.round(live.batteryLevel) : r.battery,
         currentZone: live?.destination || r.currentZone,
-        worldX: typeof live?.x === "number" ? live.x : undefined,
-        worldY: typeof live?.y === "number" ? live.y : undefined,
-        yaw: typeof live?.yaw === "number" ? live.yaw : undefined,
+        worldX: hasValidPose && typeof live?.currentX === "number" ? live.currentX : undefined,
+        worldY: hasValidPose && typeof live?.currentY === "number" ? live.currentY : undefined,
+        yaw: hasValidPose && typeof live?.yaw === "number" ? live.yaw : undefined,
+        localizationValid: hasValidPose,
         latencyMs: live?.transitLatencyMs,
         targetTable: isExecutingActiveSeq && currentLeg ? currentLeg.tableNo : undefined,
         cargoLevel: isExecutingActiveSeq && currentLeg ? currentLeg.cargoLevel : null,

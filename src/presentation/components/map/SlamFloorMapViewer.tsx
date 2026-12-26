@@ -59,6 +59,8 @@ export interface MapRobotItem {
   targetTable?: string;
   cargoLevel?: number | null;
   localizationValid?: boolean;
+  isLivePose?: boolean;
+  hasSnapshotPose?: boolean;
 }
 
 export interface MapArrivalAlert {
@@ -397,14 +399,15 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
     return [];
   }, [waypoints, activeSlamMap, sqliteWaypoints]);
 
-  // 5. REAL ROBOTS: Chỉ render robot có tọa độ thực từ Telemetry / CSDL (ETM-36..38: không tạo tọa độ giả)
+  // 5. REAL ROBOTS: Chỉ render robot khi có tọa độ mét số thực hợp lệ (live pose frame=map hoặc snapshot metricX/Y, không dùng currentX/Y nguyên, không ép về HOME)
   const resolvedRobots = useMemo(() => {
     return robots.filter(
       (r) =>
+        (r.isLivePose === true || r.hasSnapshotPose === true || r.localizationValid !== false) &&
         typeof r.worldX === 'number' &&
-        !Number.isNaN(r.worldX) &&
+        Number.isFinite(r.worldX) &&
         typeof r.worldY === 'number' &&
-        !Number.isNaN(r.worldY)
+        Number.isFinite(r.worldY)
     );
   }, [robots]);
 
@@ -1182,8 +1185,8 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
     // =========================================================================
     resolvedRobots.forEach((robot) => {
       if (robot.worldX === undefined || robot.worldY === undefined) return;
-      // MQTT Contract v1.2: Never render robot marker at default (0,0) or when localizationValid !== true
-      if (robot.localizationValid !== true) return;
+      if (!robot.isLivePose && !robot.hasSnapshotPose && robot.localizationValid === false) return;
+      const isSnapshotOnly = robot.isLivePose !== true && robot.hasSnapshotPose === true;
       const robotPx = rosToCanvasPixel(robot.worldX, robot.worldY, effectiveMetadata);
       const normStatus = (robot.status || '').toLowerCase();
       const isArrived = normStatus === 'arrived';
@@ -1299,16 +1302,23 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
         }
 
         ctx.save();
+        if (isSnapshotOnly) {
+          ctx.globalAlpha = 0.78;
+        }
         ctx.translate(robotPx.x, robotPx.y);
         const yawAngle = robot.yaw !== undefined ? -robot.yaw : 0;
         ctx.rotate(yawAngle);
 
-        ctx.fillStyle = isArrived ? '#d97706' : isDelivering ? '#16a34a' : isSelectedRobot ? '#0284c7' : '#0369a1';
+        ctx.fillStyle = isSnapshotOnly ? '#475569' : isArrived ? '#d97706' : isDelivering ? '#16a34a' : isSelectedRobot ? '#0284c7' : '#0369a1';
         drawRoundedRectPath(ctx, -12, -12, 24, 24, 5);
         ctx.fill();
+        if (isSnapshotOnly) {
+          ctx.setLineDash([3, 2]);
+        }
         ctx.strokeStyle = isSelectedRobot ? '#00d2ff' : '#ffffff';
         ctx.lineWidth = isSelectedRobot ? 2 : 1.5;
         ctx.stroke();
+        ctx.setLineDash([]);
 
         ctx.fillStyle = '#facc15';
         ctx.beginPath();
@@ -1320,10 +1330,10 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
 
         ctx.restore();
 
-        ctx.fillStyle = isSelectedRobot ? '#38bdf8' : '#ffffff';
+        ctx.fillStyle = isSelectedRobot ? '#38bdf8' : isSnapshotOnly ? '#cbd5e1' : '#ffffff';
         ctx.font = 'bold 9px monospace';
         ctx.textAlign = 'center';
-        ctx.fillText(robot.code, robotPx.x, robotPx.y - 16);
+        ctx.fillText(isSnapshotOnly ? `${robot.code} (gần nhất)` : robot.code, robotPx.x, robotPx.y - 16);
       }
     });
 

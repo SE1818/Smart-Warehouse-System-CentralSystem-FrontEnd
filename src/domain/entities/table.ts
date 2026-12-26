@@ -118,6 +118,8 @@ export interface MapRobotItem {
   targetTable?: string;
   cargoLevel?: number | null;
   localizationValid?: boolean;
+  isLivePose?: boolean;
+  hasSnapshotPose?: boolean;
 }
 
 export interface MapArrivalAlert {

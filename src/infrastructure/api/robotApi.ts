@@ -64,6 +64,19 @@ interface RobotRaw {
 
   y?: number;
 
+  metricX?: number | null;
+
+  metricY?: number | null;
+
+  yaw?: number | null;
+
+  runtimeState?: {
+    metricX?: number | null;
+    metricY?: number | null;
+    yaw?: number | null;
+    updatedAt?: string | null;
+  } | null;
+
   batteryLevel?: number;
 
   battery?: number;
@@ -106,27 +119,33 @@ export const robotService = {
 
       const response = await apiClient.get<RobotRaw[]>('/v1/robots');
 
-      const mapped: Robot[] = response.data.map((r: RobotRaw) => ({
+      const mapped: Robot[] = response.data.map((r: RobotRaw) => {
+        // Pick metricX/metricY strictly from a single REST snapshot level (never mix top-level and runtimeState, never derive metricX/Y from integer currentX/Y)
+        const hasTopMetric = typeof r.metricX === 'number' && Number.isFinite(r.metricX) && typeof r.metricY === 'number' && Number.isFinite(r.metricY);
+        const hasRtMetric = !hasTopMetric && typeof r.runtimeState?.metricX === 'number' && Number.isFinite(r.runtimeState.metricX) && typeof r.runtimeState?.metricY === 'number' && Number.isFinite(r.runtimeState.metricY);
+        const metricX = hasTopMetric ? (r.metricX as number) : hasRtMetric ? (r.runtimeState!.metricX as number) : undefined;
+        const metricY = hasTopMetric ? (r.metricY as number) : hasRtMetric ? (r.runtimeState!.metricY as number) : undefined;
+        const yaw = hasTopMetric
+          ? (typeof r.yaw === 'number' && Number.isFinite(r.yaw) ? r.yaw : undefined)
+          : hasRtMetric
+            ? (typeof r.runtimeState?.yaw === 'number' && Number.isFinite(r.runtimeState.yaw) ? r.runtimeState.yaw : undefined)
+            : (typeof r.yaw === 'number' && Number.isFinite(r.yaw) ? r.yaw : undefined);
 
-        id: r.id,
-
-        name: r.name,
-
-        x: r.currentX ?? r.x ?? 0,
-
-        y: r.currentY ?? r.y ?? 0,
-
-        battery: r.batteryLevel ?? r.battery ?? 0,
-
-        status: normalizeRobotStatus(r.status),
-
-        currentAreaId: r.currentAreaId,
-
-        createdAt: r.createdAt,
-
-        updatedAt: r.updatedAt
-
-      }));
+        return {
+          id: r.id,
+          name: r.name,
+          x: metricX ?? r.currentX ?? r.x ?? 0,
+          y: metricY ?? r.currentY ?? r.y ?? 0,
+          metricX,
+          metricY,
+          yaw,
+          battery: r.batteryLevel ?? r.battery ?? 0,
+          status: normalizeRobotStatus(r.status),
+          currentAreaId: r.currentAreaId,
+          createdAt: r.createdAt,
+          updatedAt: r.updatedAt
+        };
+      });
 
 
 

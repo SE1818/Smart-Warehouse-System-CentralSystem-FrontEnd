@@ -87,6 +87,18 @@ export function mapRobotDtoToFleetAMR(dto: any, tenantSlug?: string, tenantName?
   const resolvedSlug = dto.tenantSlug || tenantSlug || '';
   const resolvedName = dto.tenantName || tenantName || (tId ? 'Nhà Hàng Đối Tác' : 'Hệ Thống VORA');
 
+  // Single-source float meters from REST snapshot (never mix levels, never fall back to rounded integer currentX/currentY)
+  const hasTopMetric = typeof dto.metricX === 'number' && Number.isFinite(dto.metricX) && typeof dto.metricY === 'number' && Number.isFinite(dto.metricY);
+  const hasRtMetric = !hasTopMetric && typeof dto.runtimeState?.metricX === 'number' && Number.isFinite(dto.runtimeState.metricX) && typeof dto.runtimeState?.metricY === 'number' && Number.isFinite(dto.runtimeState.metricY);
+  const hasWorldMetric = !hasTopMetric && !hasRtMetric && typeof dto.worldX === 'number' && Number.isFinite(dto.worldX) && typeof dto.worldY === 'number' && Number.isFinite(dto.worldY);
+  const resolvedWorldX = hasTopMetric ? dto.metricX : hasRtMetric ? dto.runtimeState.metricX : hasWorldMetric ? dto.worldX : undefined;
+  const resolvedWorldY = hasTopMetric ? dto.metricY : hasRtMetric ? dto.runtimeState.metricY : hasWorldMetric ? dto.worldY : undefined;
+  const resolvedYaw = hasTopMetric
+    ? (typeof dto.yaw === 'number' && Number.isFinite(dto.yaw) ? dto.yaw : undefined)
+    : hasRtMetric
+      ? (typeof dto.runtimeState?.yaw === 'number' && Number.isFinite(dto.runtimeState.yaw) ? dto.runtimeState.yaw : undefined)
+      : (typeof dto.yaw === 'number' && Number.isFinite(dto.yaw) ? dto.yaw : typeof dto.theta === 'number' && Number.isFinite(dto.theta) ? dto.theta : undefined);
+
   return {
     id: dto.id?.toString() || `amr-${dto.code || '01'}`,
     ownerTenantId: tId,
@@ -102,7 +114,7 @@ export function mapRobotDtoToFleetAMR(dto: any, tenantSlug?: string, tenantName?
     pingMs: typeof dto.pingMs === 'number' ? dto.pingMs : 0,
     lastHeartbeat: dto.lastHeartbeat || '',
     firmware: dto.firmware || '',
-    currentLocation: dto.currentLocation || (typeof dto.x === 'number' ? `Tọa độ (${dto.x}, ${dto.y})` : 'Trạm Chờ Bếp'),
+    currentLocation: dto.currentLocation || (resolvedWorldX !== undefined ? `Tọa độ (${resolvedWorldX.toFixed(2)}m, ${resolvedWorldY.toFixed(2)}m)` : 'Trạm Chờ Bếp'),
     targetTable: dto.targetTable || (normalizedStatus === 'SwappingBattery' ? 'Trạm Thay Pin (ST_BATTERY_RACK)' : 'Sẵn sàng'),
     trays: Array.isArray(dto.trays) ? dto.trays : [],
     totalTripsToday: dto.totalTripsToday || 0,
@@ -110,8 +122,8 @@ export function mapRobotDtoToFleetAMR(dto: any, tenantSlug?: string, tenantName?
     payloadKg: typeof dto.payloadKg === 'number' ? dto.payloadKg : 0,
     maxPayloadKg: typeof dto.maxPayloadKg === 'number' ? dto.maxPayloadKg : 0,
     lidarStatus: dto.lidarStatus || '',
-    worldX: typeof dto.worldX === 'number' ? dto.worldX : typeof dto.x === 'number' ? dto.x : undefined,
-    worldY: typeof dto.worldY === 'number' ? dto.worldY : typeof dto.y === 'number' ? dto.y : undefined,
-    yaw: typeof dto.yaw === 'number' ? dto.yaw : typeof dto.theta === 'number' ? dto.theta : undefined,
+    worldX: resolvedWorldX,
+    worldY: resolvedWorldY,
+    yaw: resolvedYaw,
   };
 }

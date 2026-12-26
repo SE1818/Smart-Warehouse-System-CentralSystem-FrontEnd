@@ -45,9 +45,29 @@ export function rosToCanvasPixel(
   const pixelX = (worldX - meta.originX) / meta.resolution;
   const pixelY = meta.height - (worldY - meta.originY) / meta.resolution;
   return {
-    x: Math.round(pixelX * 100) / 100,
-    y: Math.round(pixelY * 100) / 100,
+    x: pixelX,
+    y: pixelY,
   };
+}
+
+export function extractRobotXY(r: {
+  localizationValid?: boolean;
+  pose?: { frame?: string; x?: number; y?: number } | null;
+  metricX?: number | null;
+  metricY?: number | null;
+} | null | undefined): WorldPoint | null {
+  if (!r || r.localizationValid === false || r.pose === null) return null;
+  const finite = (x: unknown, y: unknown): boolean =>
+    typeof x === 'number' && typeof y === 'number' && Number.isFinite(x) && Number.isFinite(y);
+  if ('pose' in r && r.pose !== undefined) {
+    const p = r.pose;
+    return r.localizationValid === true && p?.frame === 'map' && finite(p.x, p.y)
+      ? { x: p.x as number, y: p.y as number }
+      : null;
+  }
+  return finite(r.metricX, r.metricY)
+    ? { x: r.metricX as number, y: r.metricY as number }
+    : null;
 }
 
 export function canvasPixelToRos(

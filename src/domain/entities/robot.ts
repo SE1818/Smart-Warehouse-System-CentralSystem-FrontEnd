@@ -3,6 +3,8 @@ export interface Robot {
   name: string;
   x: number;
   y: number;
+  metricX?: number;
+  metricY?: number;
   yaw?: number;
   battery: number;
   status:

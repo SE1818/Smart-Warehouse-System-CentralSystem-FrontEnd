@@ -31,7 +31,15 @@ export interface MonitorRobot extends Robot {
   voltage?: number | null;
   lastHeartbeatAt?: string | null;
   lastTelemetryAt?: string | null;
+  lastValidTelemetryAt?: string | null;
   poseValid?: boolean;
+  livePose?: { frame: string; x: number; y: number; yaw?: number } | null;
+  diagnostics?: {
+    rawBatteryVoltage?: number | null;
+    sonarCmFRLB?: (number | null)[] | null;
+    accelerationMps2?: (number | null)[] | null;
+    gyroRadS?: (number | null)[] | null;
+  } | null;
 }
 
 interface RobotState {
@@ -85,8 +93,11 @@ export const useRobotStore = create<RobotState>((set, get) => {
         // Map standard Robot to MonitorRobot containing both properties
         const mapped: MonitorRobot[] = data.map((r) => ({
           ...r,
-          currentX: r.x,
-          currentY: r.y,
+          currentX: r.metricX ?? r.x,
+          currentY: r.metricY ?? r.y,
+          metricX: r.metricX,
+          metricY: r.metricY,
+          yaw: r.yaw,
           batteryLevel: r.battery,
           // Stored DB position/SOC is NOT live data: valid only after real telemetry of the current session.
           poseValid: false,
@@ -107,9 +118,23 @@ export const useRobotStore = create<RobotState>((set, get) => {
             r.motionLocked = c.motionLocked === true || r.emergencyStopped;
             r.lastHeartbeatAt = c.lastHeartbeatAt ?? null;
             r.lastTelemetryAt = c.lastTelemetryAt ?? null;
+            r.lastValidTelemetryAt = c.lastValidTelemetryAt ?? null;
             r.poseValid = c.poseValid === true;
             r.socValid = c.socValid === true;
             r.localizationValid = c.poseValid === true;
+            if (typeof c.voltage === 'number' && Number.isFinite(c.voltage)) {
+              r.voltage = c.voltage;
+              r.voltageValid = true;
+            }
+            if (c.diagnostics) {
+              r.diagnostics = c.diagnostics;
+            }
+            if (c.poseValid === true && c.pose && c.pose.frame === 'map' && Number.isFinite(c.pose.x) && Number.isFinite(c.pose.y)) {
+              r.livePose = { frame: 'map', x: c.pose.x, y: c.pose.y, yaw: c.pose.yaw };
+              r.currentX = c.pose.x;
+              r.currentY = c.pose.y;
+              if (Number.isFinite(c.pose.yaw)) r.yaw = c.pose.yaw;
+            }
           } catch {
             r.emergencyStopped = r.status === 'EmergencyStopped';
             r.motionLocked = r.emergencyStopped;
@@ -182,17 +207,27 @@ export const useRobotStore = create<RobotState>((set, get) => {
       connection.on('ReceiveRobotLocation', (updatedRobot: any) => {
         set((state) => {
           const idx = state.robots.findIndex((r) => r.id === updatedRobot.id);
+          const existing = idx > -1 ? state.robots[idx] : undefined;
+          const hasFloatMetric = typeof updatedRobot.metricX === 'number' && Number.isFinite(updatedRobot.metricX) &&
+                                 typeof updatedRobot.metricY === 'number' && Number.isFinite(updatedRobot.metricY);
+          const nextMetricX = hasFloatMetric ? updatedRobot.metricX : existing?.metricX;
+          const nextMetricY = hasFloatMetric ? updatedRobot.metricY : existing?.metricY;
+          // Never overwrite float metricX/metricY or live telemetry pose with rounded integer x/y
+          const resolvedX = existing?.poseValid && existing.livePose ? existing.livePose.x : (nextMetricX ?? Number(updatedRobot.x ?? 0));
+          const resolvedY = existing?.poseValid && existing.livePose ? existing.livePose.y : (nextMetricY ?? Number(updatedRobot.y ?? 0));
           const mapped: MonitorRobot = {
             id: updatedRobot.id,
             name: updatedRobot.name,
-            x: Number(updatedRobot.x ?? 0),
-            y: Number(updatedRobot.y ?? 0),
-            yaw: typeof updatedRobot.yaw === 'number' ? updatedRobot.yaw : 0,
+            x: resolvedX,
+            y: resolvedY,
+            metricX: nextMetricX,
+            metricY: nextMetricY,
+            yaw: typeof updatedRobot.yaw === 'number' && Number.isFinite(updatedRobot.yaw) ? updatedRobot.yaw : (existing?.yaw ?? 0),
             battery: updatedRobot.battery,
             status: updatedRobot.status,
             destination: updatedRobot.destination,
-            currentX: Number(updatedRobot.x ?? 0),
-            currentY: Number(updatedRobot.y ?? 0),
+            currentX: resolvedX,
+            currentY: resolvedY,
             batteryLevel: updatedRobot.battery,
             timestamp: updatedRobot.timestamp,
             transitLatencyMs: typeof updatedRobot.transitLatencyMs === 'number'
@@ -272,10 +307,20 @@ export const useRobotStore = create<RobotState>((set, get) => {
         }
       });
 
-      const handleRobotStatusPayload = (data: { robotId?: string; status?: string; batteryLevel?: number }) => {
+      const handleRobotStatusPayload = (data: { robotId?: string; status?: string; isOnline?: boolean; batteryLevel?: number }) => {
         if (!data?.robotId) return;
         const existingRobot = get().robots.find((r) => r.id === data.robotId);
-        const displayStatus = normalizeRobotStatus(data.status);
+        const incomingStatus = normalizeRobotStatus(data.status);
+        const preserveEstop =
+          incomingStatus === 'Offline' &&
+          Boolean(existingRobot?.emergencyStopped || existingRobot?.status === 'EmergencyStopped');
+        const displayStatus = preserveEstop ? 'EmergencyStopped' : incomingStatus;
+        const nextIsOnline =
+          typeof data.isOnline === 'boolean'
+            ? data.isOnline
+            : incomingStatus === 'Offline'
+              ? false
+              : existingRobot?.isOnline;
 
         set((state) => {
           const idx = state.robots.findIndex((r) => r.id === data.robotId);
@@ -285,6 +330,11 @@ export const useRobotStore = create<RobotState>((set, get) => {
             newRobots[idx] = {
               ...newRobots[idx],
               status: displayStatus,
+              isOnline: nextIsOnline,
+              poseValid: nextIsOnline === false ? false : newRobots[idx].poseValid,
+              localizationValid: nextIsOnline === false ? false : newRobots[idx].localizationValid,
+              livePose: nextIsOnline === false ? undefined : newRobots[idx].livePose,
+              dispatchReady: nextIsOnline === false ? false : newRobots[idx].dispatchReady,
               battery: nextBattery,
               batteryLevel: nextBattery,
             };
@@ -341,8 +391,10 @@ export const useRobotStore = create<RobotState>((set, get) => {
             errorReason: data.errorReason !== undefined ? data.errorReason : next[idx].errorReason,
             lastHeartbeatAt: data.lastHeartbeatAt !== undefined ? data.lastHeartbeatAt : next[idx].lastHeartbeatAt,
             lastTelemetryAt: data.lastTelemetryAt !== undefined ? data.lastTelemetryAt : next[idx].lastTelemetryAt,
-            poseValid: typeof data.poseValid === 'boolean' ? data.poseValid : next[idx].poseValid,
-            socValid: typeof data.socValid === 'boolean' ? data.socValid : next[idx].socValid,
+            poseValid: data.isOnline === false ? false : (typeof data.poseValid === 'boolean' ? data.poseValid : next[idx].poseValid),
+            localizationValid: data.isOnline === false ? false : (typeof data.poseValid === 'boolean' ? data.poseValid : next[idx].localizationValid),
+            livePose: data.isOnline === false ? undefined : next[idx].livePose,
+            socValid: data.isOnline === false ? false : (typeof data.socValid === 'boolean' ? data.socValid : next[idx].socValid),
             emergencyStopped: data.hardwareState === 'EmergencyStopped' ? true : next[idx].emergencyStopped,
           };
           return { robots: next };
@@ -374,29 +426,63 @@ export const useRobotStore = create<RobotState>((set, get) => {
         robotId: string;
         hardwareRobotId?: string;
         localizationValid?: boolean;
-        x?: number;
-        y?: number;
-        yaw?: number;
+        frame?: string;
+        pose?: { frame?: string; x?: number; y?: number; yaw?: number } | null;
+        x?: number | null;
+        y?: number | null;
+        yaw?: number | null;
         socValid?: boolean;
         batteryPercentage?: number | null;
         voltageValid?: boolean;
         voltage?: number | null;
+        diagnostics?: {
+          rawBatteryVoltage?: number | null;
+          sonarCmFRLB?: (number | null)[] | null;
+          accelerationMps2?: (number | null)[] | null;
+          gyroRadS?: (number | null)[] | null;
+        } | null;
+        lastValidTelemetryAt?: string | null;
+        timestamp?: string;
       }) => {
         set((state) => {
           const idx = state.robots.findIndex((r) => r.id === data.robotId || r.name === data.hardwareRobotId);
           if (idx === -1) return {};
           const next = [...state.robots];
+          const frame = data.pose?.frame ?? data.frame ?? 'map';
+          const px = data.pose !== undefined ? data.pose?.x : data.x;
+          const py = data.pose !== undefined ? data.pose?.y : data.y;
+          const pyaw = data.pose !== undefined ? (data.pose?.yaw ?? data.yaw) : data.yaw;
+          const validMapPose =
+            data.localizationValid === true &&
+            data.pose !== null &&
+            frame === 'map' &&
+            typeof px === 'number' &&
+            Number.isFinite(px) &&
+            typeof py === 'number' &&
+            Number.isFinite(py);
+          const nowIso = data.timestamp || new Date().toISOString();
           next[idx] = {
             ...next[idx],
-            localizationValid: typeof data.localizationValid === 'boolean' ? data.localizationValid : next[idx].localizationValid,
-            poseValid: typeof data.localizationValid === 'boolean' ? data.localizationValid : next[idx].poseValid,
-            lastTelemetryAt: new Date().toISOString(),
-            currentX: data.localizationValid && typeof data.x === 'number' ? data.x : next[idx].currentX,
-            currentY: data.localizationValid && typeof data.y === 'number' ? data.y : next[idx].currentY,
+            isOnline: true,
+            localizationValid: validMapPose,
+            poseValid: validMapPose,
+            livePose: validMapPose
+              ? { frame: 'map', x: px as number, y: py as number, yaw: typeof pyaw === 'number' && Number.isFinite(pyaw) ? pyaw : undefined }
+              : null,
+            lastTelemetryAt: nowIso,
+            lastValidTelemetryAt: validMapPose ? (data.lastValidTelemetryAt || nowIso) : next[idx].lastValidTelemetryAt,
+            metricX: validMapPose ? (px as number) : next[idx].metricX,
+            metricY: validMapPose ? (py as number) : next[idx].metricY,
+            currentX: validMapPose ? (px as number) : next[idx].currentX,
+            currentY: validMapPose ? (py as number) : next[idx].currentY,
+            x: validMapPose ? (px as number) : next[idx].x,
+            y: validMapPose ? (py as number) : next[idx].y,
+            yaw: validMapPose && typeof pyaw === 'number' && Number.isFinite(pyaw) ? pyaw : next[idx].yaw,
             socValid: typeof data.socValid === 'boolean' ? data.socValid : next[idx].socValid,
             batteryLevel: data.socValid && typeof data.batteryPercentage === 'number' ? data.batteryPercentage : next[idx].batteryLevel,
             voltageValid: typeof data.voltageValid === 'boolean' ? data.voltageValid : next[idx].voltageValid,
             voltage: data.voltageValid && typeof data.voltage === 'number' ? data.voltage : next[idx].voltage,
+            diagnostics: data.diagnostics !== undefined ? data.diagnostics : next[idx].diagnostics,
           };
           return { robots: next };
         });

@@ -69,7 +69,8 @@ export function RobotMonitorPage({ embedded = false }: RobotMonitorPageProps = {
     }
   };
 
-  const activeCount = robots.filter((r) => r.status.toLowerCase() !== 'offline').length;
+  const onlineCount = robots.filter((r) => r.isOnline === true).length;
+  const readyCount = robots.filter((r) => r.dispatchReady === true).length;
 
   return (
     <div className={embedded ? 'text-slate-800 font-sans' : 'min-h-screen bg-slate-50 text-slate-800 p-6 md:p-10 font-sans'}>
@@ -108,14 +109,14 @@ export function RobotMonitorPage({ embedded = false }: RobotMonitorPageProps = {
           {/* Fleet Online Count */}
           <div className={embedded ? 'bg-white p-3 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3' : 'bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4'}>
             <div className={`${embedded ? 'p-2' : 'p-3'} rounded-xl ${
-              activeCount > 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-50 text-slate-400'
+              onlineCount > 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-50 text-slate-400'
             }`}>
               <Wifi className={embedded ? 'w-5 h-5' : 'w-6 h-6'} />
             </div>
             <div>
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Thiết Bị Sẵn Sàng</span>
+              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Kết Nối Robot MQTT &amp; Điều Phối</span>
               <span className="text-xs font-extrabold text-slate-900">
-                {activeCount} / {robots.length} Robot
+                Online: {onlineCount}/{robots.length} • Sẵn sàng G_READY: {readyCount}/{robots.length}
               </span>
             </div>
           </div>
@@ -159,13 +160,23 @@ export function RobotMonitorPage({ embedded = false }: RobotMonitorPageProps = {
                   <div className="grid grid-cols-2 gap-2 text-xs font-bold text-slate-600 bg-slate-50/50 p-2.5 rounded-xl border border-slate-200/40">
                     <div className="space-y-0.5">
                       <span className="text-slate-400 block text-[11px] uppercase tracking-wider">Vị trí</span>
-                      <span>{r.poseValid ? `X: ${r.currentX ?? 0}, Y: ${r.currentY ?? 0}` : 'Chưa có định vị hợp lệ'}</span>
+                      <span>
+                        {r.poseValid && r.livePose
+                          ? `Live: (${r.livePose.x.toFixed(3)}m, ${r.livePose.y.toFixed(3)}m)`
+                          : typeof r.metricX === 'number' && typeof r.metricY === 'number'
+                            ? `Gần nhất: (${r.metricX.toFixed(3)}m, ${r.metricY.toFixed(3)}m)`
+                            : 'Chưa có định vị hợp lệ'}
+                      </span>
                     </div>
                     <div className="space-y-0.5">
                       <span className="text-slate-400 block text-[11px] uppercase tracking-wider">Phần trăm Pin</span>
                       <span className="flex items-center gap-1">
                         <Battery className="w-3.5 h-3.5 text-slate-400" />
-                        {r.socValid && r.batteryLevel !== undefined ? `${r.batteryLevel.toFixed(0)}%` : 'Chưa đo SOC'}
+                        {r.socValid && r.batteryLevel !== undefined
+                          ? `${r.batteryLevel.toFixed(0)}%`
+                          : typeof r.voltage === 'number'
+                            ? `${r.voltage.toFixed(2)}V (Chưa đo SOC)`
+                            : 'Chưa đo SOC'}
                       </span>
                     </div>
                   </div>
