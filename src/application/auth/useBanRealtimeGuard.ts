@@ -81,7 +81,7 @@ export function BanRealtimeGuard() {
         kickToLogin(
           'Store',
           payload.message ||
-            'Cửa hàng của bạn đã bị quản trị viên tạm khóa. Kết nối Edge Node và toàn bộ tài khoản đã được ngắt.',
+            'Cửa hàng của bạn đã bị quản trị viên tạm khóa. Kết nối thiết bị tại quán và toàn bộ tài khoản đã được ngắt.',
           payload.reason
         );
       }

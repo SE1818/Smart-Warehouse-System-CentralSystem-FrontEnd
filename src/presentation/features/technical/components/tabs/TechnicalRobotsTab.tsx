@@ -67,13 +67,13 @@ export const TechnicalRobotsTab: React.FC<{ ctrl: AdminTechnicalController }> = 
                     <h3 className="text-sm font-extrabold text-slate-900 tracking-tight">
                       Danh Sách Thiết Bị AMR Trong Đội Xe ({amrNodes.length})
                     </h3>
-                    <p className="text-xs text-slate-500">Giám sát trạng thái telemetry, firmware, pin Li-ion 18650 4S và gửi lệnh trực tiếp.</p>
+                    <p className="text-xs text-slate-500">Giám sát trạng thái hoạt động, phần mềm thiết bị, mức pin và gửi lệnh trực tiếp.</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => {
                       loadData();
-                      showToast('Đang quét kết nối Wi-Fi & DDS toàn bộ đội AMR...', 'info');
+                      showToast('Đang làm mới trạng thái kết nối toàn bộ đội robot...', 'info');
                     }}
                     className="px-3 py-1.5 bg-blue-50 text-blue-700 font-bold text-xs rounded-xl border border-blue-200 flex items-center gap-1.5 hover:bg-blue-100 cursor-pointer"
                   >
@@ -114,7 +114,7 @@ export const TechnicalRobotsTab: React.FC<{ ctrl: AdminTechnicalController }> = 
                                         'bg-slate-100 text-slate-700'
                                 }`}>
                                 {robot.emergencyStopped || robot.status === 'Alert'
-                                  ? 'EmergencyStopped – Đang khóa an toàn'
+                                  ? 'Dừng khẩn cấp – Đang khóa an toàn'
                                   : robot.status === 'Maintenance'
                                   ? 'BẢO TRÌ / KHÓA'
                                   : robot.status === 'Offline'
@@ -146,8 +146,8 @@ export const TechnicalRobotsTab: React.FC<{ ctrl: AdminTechnicalController }> = 
                               ) : (
                                 <span className="font-mono text-[11px] text-slate-500">
                                   {robot.voltageValid && typeof robot.voltage === 'number'
-                                    ? `${robot.voltage.toFixed(1)}V (Chưa đo SOC)`
-                                    : 'Chưa đo SOC'}
+                                    ? `${robot.voltage.toFixed(1)}V (Chưa có % pin)`
+                                    : 'Chưa có % pin'}
                                 </span>
                               )}
                             </td>
@@ -178,7 +178,7 @@ export const TechnicalRobotsTab: React.FC<{ ctrl: AdminTechnicalController }> = 
                                 type="button"
                                 disabled={robot.motionLocked === true || robot.emergencyStopped === true || !robot.dispatchReady || robot.status === 'Alert' || robot.status === 'Offline'}
                                 onClick={() => handlePauseAmr(robot.id)}
-                                title={robot.motionLocked || robot.emergencyStopped || !robot.dispatchReady ? 'Đang khóa chuyển động / Chưa đủ G_READY' : 'Điều khiển chuyển động'}
+                                title={robot.motionLocked || robot.emergencyStopped || !robot.dispatchReady ? 'Đang khóa chuyển động / Chưa sẵn sàng vận hành' : 'Điều khiển chuyển động'}
                                 className={`px-2.5 py-1 rounded-lg font-bold text-xs ${robot.motionLocked || robot.emergencyStopped || !robot.dispatchReady || robot.status === 'Alert' || robot.status === 'Offline'
                                   ? 'bg-slate-100 text-slate-400 cursor-not-allowed opacity-60'
                                   : 'bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer'

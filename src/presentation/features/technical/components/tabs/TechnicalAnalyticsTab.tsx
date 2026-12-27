@@ -175,7 +175,7 @@ export const TechnicalAnalyticsTab: React.FC<{ ctrl: AdminTechnicalController }>
                             <Bot className="w-4 h-4 text-blue-600" />
                             <span>Chi Tiết Hiệu Suất &amp; Tải Nhiệm Vụ Từng AMR</span>
                           </h3>
-                          <p className="text-xs text-slate-500">Hiệu suất vận hành ước tính theo số nhiệm vụ và trạng thái telemetry thực tế.</p>
+                          <p className="text-xs text-slate-500">Hiệu suất vận hành ước tính theo số nhiệm vụ và trạng thái hoạt động thực tế.</p>
                         </div>
                         <button
                           type="button"

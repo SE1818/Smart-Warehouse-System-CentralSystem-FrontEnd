@@ -150,10 +150,10 @@ export const useRobotStore = create<RobotState>((set, get) => {
           }
         }));
         set({ robots: mapped });
-        get().addLog(`Đã đồng bộ thông tin của ${mapped.length} robot AMR từ database.`, 'success');
+        get().addLog(`Đã đồng bộ thông tin của ${mapped.length} robot.`, 'success');
       } catch (err) {
         console.error('Error fetching robots in store:', err);
-        get().addLog('Không thể kết nối API để tải danh sách robot.', 'error');
+        get().addLog('Không thể tải danh sách robot. Vui lòng thử lại.', 'error');
       }
     },
 
@@ -177,7 +177,7 @@ export const useRobotStore = create<RobotState>((set, get) => {
 
       isInitiatingConnection = true;
       set({ status: 'connecting' });
-      get().addLog('Đang kết nối đến Robot Hub...', 'info');
+      get().addLog('Đang kết nối đến hệ thống điều phối robot...', 'info');
 
       // If running on Local Edge (port 3200 or LAN hostname), connect to Local Edge Robot Hub directly
       const isEdge = typeof window !== 'undefined' && (window.location.port === '3200' || window.location.hostname?.endsWith('.local'));
@@ -207,7 +207,7 @@ export const useRobotStore = create<RobotState>((set, get) => {
               return null;
             }
             const delay = Math.min(2000 * Math.pow(2, retryContext.previousRetryCount), 30000);
-            get().addLog(`Thử kết nối lại Robot Hub lần #${retryContext.previousRetryCount + 1} sau ${delay}ms...`, 'warning');
+            get().addLog(`Đang thử kết nối lại hệ thống robot lần #${retryContext.previousRetryCount + 1}...`, 'warning');
             return delay;
           }
         })
@@ -534,17 +534,17 @@ export const useRobotStore = create<RobotState>((set, get) => {
           void sqliteService.saveSlamMap(map);
         }
         window.dispatchEvent(new CustomEvent('vora:slam-map-updated', { detail: map }));
-        get().addLog(`Bản đồ SLAM cập nhật: ${map?.name || map?.mapId || 'ROS Map'} (${map?.waypoints?.length || 0} waypoints)`, 'info');
+        get().addLog(`Bản đồ nhà hàng đã được cập nhật: ${map?.name || map?.mapId || 'Bản đồ mặt bằng'} (${map?.waypoints?.length || 0} điểm dừng).`, 'info');
       });
 
-      connection.onreconnecting((error) => {
+      connection.onreconnecting(() => {
         set({ status: 'connecting' });
-        get().addLog(`Mất kết nối Robot Hub. Đang thử kết nối lại... Chi tiết: ${error?.message}`, 'warning');
+        get().addLog('Mất kết nối với hệ thống robot. Đang tự động kết nối lại...', 'warning');
       });
 
-      connection.onreconnected((connectionId) => {
+      connection.onreconnected(() => {
         set({ status: 'connected' });
-        get().addLog(`Đã kết nối lại Robot Hub thành công. Connection ID: ${connectionId}`, 'success');
+        get().addLog('Đã khôi phục kết nối với hệ thống robot.', 'success');
         // Re-sync initial data after reconnecting
         get().fetchRobots();
         void edgeSyncService.announceEdgeNode();
@@ -557,17 +557,17 @@ export const useRobotStore = create<RobotState>((set, get) => {
         connection.start()
           .then(() => {
             set({ status: 'connected', connection });
-            get().addLog('Kết nối SignalR Hub thành công.', 'success');
+            get().addLog('Đã kết nối hệ thống theo dõi robot.', 'success');
             // Attach edge sync to the SAME single hub connection! Zero duplicate WebSockets!
             edgeSyncService.attachToHubConnection(connection);
           })
           .catch(async (err) => {
             set({ status: 'disconnected' });
-            get().addLog(`Kết nối SignalR Hub thất bại: ${err?.message || err}`, 'error');
+            get().addLog('Không thể kết nối hệ thống theo dõi robot.', 'error');
             if (isUnauthorizedError(err)) {
               const refreshed = await handleSignalR401();
               if (refreshed && get().connection && get().status === 'disconnected') {
-                get().addLog('Đã làm mới phiên xác thực. Thử kết nối lại Robot Hub...', 'info');
+                get().addLog('Đã làm mới phiên đăng nhập. Đang kết nối lại hệ thống robot...', 'info');
                 set({ status: 'connecting' });
                 startConnection();
               }
@@ -576,7 +576,7 @@ export const useRobotStore = create<RobotState>((set, get) => {
             if (activeConnectionsCount > 0) {
               setTimeout(() => {
                 if (get().connection && get().status === 'disconnected' && activeConnectionsCount > 0) {
-                  get().addLog('Thử kết nối lại Robot Hub...', 'info');
+                  get().addLog('Đang thử kết nối lại hệ thống robot...', 'info');
                   set({ status: 'connecting' });
                   startConnection();
                 }
@@ -591,7 +591,7 @@ export const useRobotStore = create<RobotState>((set, get) => {
       connection.onclose((error) => {
         set({ status: 'disconnected' });
         if (error) {
-          get().addLog(`Kết nối Robot Hub bị đóng: ${error?.message}`, 'error');
+          get().addLog('Kết nối với hệ thống robot đã tạm ngắt.', 'error');
           if (isUnauthorizedError(error)) {
             void handleSignalR401();
             return;
@@ -599,7 +599,7 @@ export const useRobotStore = create<RobotState>((set, get) => {
           if (activeConnectionsCount > 0) {
             setTimeout(() => {
               if (get().connection && get().status === 'disconnected' && activeConnectionsCount > 0) {
-                get().addLog('Thử khởi động lại kết nối Robot Hub...', 'info');
+                get().addLog('Đang khôi phục kết nối hệ thống robot...', 'info');
                 set({ status: 'connecting' });
                 startConnection();
               }

@@ -235,7 +235,7 @@ export function RobotMonitorPage({ embedded = false }: RobotMonitorPageProps = {
                   <div key={index} className="hover:bg-slate-900/60 py-0.5 px-2 rounded-md transition-all">
                     <span className="text-slate-500">[{log.timestamp}]</span>{' '}
                     <span className={`${getLogTypeColor(log.type)} font-bold`}>
-                      {log.type === 'error' ? '[ERROR]' : log.type === 'warning' ? '[WARN]' : log.type === 'success' ? '[INFO]' : '[DEBUG]'}
+                      {log.type === 'error' ? '[LỖI]' : log.type === 'warning' ? '[CẢNH BÁO]' : log.type === 'success' ? '[THÔNG TIN]' : '[CHI TIẾT]'}
                     </span>{' '}
                     <span className="text-slate-300 font-semibold">{log.message}</span>
                   </div>
@@ -257,7 +257,7 @@ export function RobotMonitorPage({ embedded = false }: RobotMonitorPageProps = {
           setIsClearLogsConfirmOpen(false);
         }}
         title="Xác Nhận Xóa Nhật Ký Điều Hướng"
-        subtitle="Nhật Ký Điều Hướng Thiết Bị (Realtime Console)"
+        subtitle="Nhật Ký Hoạt Động Thiết Bị"
         description={
           <>
             Bạn có chắc chắn muốn xóa toàn bộ{' '}
@@ -267,7 +267,7 @@ export function RobotMonitorPage({ embedded = false }: RobotMonitorPageProps = {
             trong phiên theo dõi hiện tại?
           </>
         }
-        warningNote="Các dòng log điều hướng đã xóa sẽ không thể khôi phục trên màn hình console hiện tại."
+        warningNote="Các dòng nhật ký hoạt động đã xóa sẽ không thể khôi phục trên màn hình theo dõi hiện tại."
         chips={[{ label: `${logs.length} bản ghi`, accent: true }]}
         confirmLabel="Xóa Nhật Ký"
       />

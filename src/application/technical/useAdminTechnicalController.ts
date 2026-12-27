@@ -614,12 +614,12 @@ export function useAdminTechnicalController() {
           x: posX,
           y: posY,
           mission: isEstop
-            ? 'Đang khóa an toàn (EmergencyStopped – Chưa sẵn sàng)'
+            ? 'Đang khóa an toàn (Dừng khẩn cấp – Chưa sẵn sàng)'
             : st === 'Offline'
-            ? 'Chưa kết nối / Chờ đăng ký MQTT'
+            ? 'Chưa kết nối với hệ thống'
             : normStatus === 'maintenance'
             ? 'Đang trong Chế độ Bảo trì / Khóa an toàn'
-            : 'Chưa sẵn sàng điều phối (Chờ G_READY)',
+            : 'Chưa sẵn sàng điều phối (Đang chờ kiểm tra sẵn sàng)',
           speed: '—',
           payload: `${r.payloadKg || 0} kg`,
         };
@@ -760,7 +760,7 @@ export function useAdminTechnicalController() {
           mission: isEstop
             ? `Đang khóa an toàn${match.errorReason ? ` (${match.errorReason})` : ''}`
             : !isReady
-            ? (st === 'Offline' ? 'Chưa kết nối / Chờ đăng ký MQTT' : 'Chưa sẵn sàng điều phối (Khóa an toàn)')
+            ? (st === 'Offline' ? 'Chưa kết nối với hệ thống' : 'Chưa sẵn sàng điều phối (Khóa an toàn)')
             : 'Sẵn sàng điều phối',
           speed: st === 'Moving' ? '0.15 m/s' : '—',
         };
