@@ -48,6 +48,7 @@ export function useAdminTechnicalController() {
   const [emergencyStop, setEmergencyStop] = useState(false);
   const [eStopState, setEStopState] = useState<EStopDispatchState>(INITIAL_ESTOP_STATE);
   const eStopInFlightRef = useRef(false);
+  const [telemetryNowMs, setTelemetryNowMs] = useState<number>(0);
   const [_loading, setLoading] = useState(true);
   const [missionToCancel, setMissionToCancel] = useState<{
     id: string;
@@ -783,6 +784,24 @@ export function useAdminTechnicalController() {
     }));
   }, [tables]);
 
+  // Track wall-clock time outside render/useMemo to keep ESLint react-hooks/purity satisfied
+  // and automatically expire stale live telemetry poses after 15 seconds.
+  useEffect(() => {
+    const hasLivePoseWithTimestamp = storeRobots.some(
+      (s) => s.isOnline === true && s.poseValid === true && Boolean(s.lastValidTelemetryAt)
+    );
+    const tick = () => setTelemetryNowMs(Date.now());
+    const initTimer = window.setTimeout(tick, 0);
+    if (!hasLivePoseWithTimestamp) {
+      return () => window.clearTimeout(initTimer);
+    }
+    const intervalId = window.setInterval(tick, 5000);
+    return () => {
+      window.clearTimeout(initTimer);
+      window.clearInterval(intervalId);
+    };
+  }, [storeRobots]);
+
   const mapRobots: MapRobotItem[] = useMemo(() => {
     return rawRobots
       .filter((r) => isSimulationRunning || !(r.name || r.code || '').toUpperCase().startsWith('VORA-SIM'))
@@ -792,7 +811,8 @@ export function useAdminTechnicalController() {
           sr?.isOnline === true &&
           sr?.poseValid === true &&
           sr?.livePose?.frame === 'map' &&
-          (!sr.lastValidTelemetryAt || Date.now() - new Date(sr.lastValidTelemetryAt).getTime() <= 15000);
+          (!sr.lastValidTelemetryAt ||
+            (telemetryNowMs > 0 && telemetryNowMs - new Date(sr.lastValidTelemetryAt).getTime() <= 15000));
         const resolvedXY = isFreshLive
           ? extractRobotXY({ localizationValid: true, pose: sr!.livePose })
           : (sr?.isOnline === true && sr?.livePose === null)
@@ -817,7 +837,7 @@ export function useAdminTechnicalController() {
           hasSnapshotPose: !isFreshLive && resolvedXY !== null,
         };
       });
-  }, [rawRobots, storeRobots, isSimulationRunning]);
+  }, [rawRobots, storeRobots, isSimulationRunning, telemetryNowMs]);
 
   // Action: Resolve Alert
   const handleResolveAlert = async (id: string, robot: string) => {

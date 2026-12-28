@@ -36,7 +36,11 @@ export function BanRealtimeGuard() {
     const currentSubdomain = String(user.subdomain || user.tenantSlug || '').toLowerCase().trim();
 
     const baseUrl = String(apiClient.defaults.baseURL || '/api/v1').replace(/\/+$/, '');
-    const hubUrl = `${baseUrl}/notifications/hub`;
+    const rawHubUrl = `${baseUrl}/notifications/hub`;
+    const hubUrl =
+      rawHubUrl.startsWith('/') && typeof window !== 'undefined' && window.location?.origin
+        ? new URL(rawHubUrl, window.location.origin).toString()
+        : rawHubUrl;
     const connection = new signalR.HubConnectionBuilder()
       .withUrl(hubUrl, {
         accessTokenFactory: () => localStorage.getItem('authToken') || '',

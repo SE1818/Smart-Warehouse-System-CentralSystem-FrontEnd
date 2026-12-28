@@ -81,7 +81,7 @@ describe('TechnicalRobotsTab', () => {
 
     expect(screen.getByText('Danh Sách Thiết Bị AMR Trong Đội Xe (2)')).toBeInTheDocument();
     expect(screen.getAllByText('82%').length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByText('14.8V (Chưa đo SOC)')).toBeInTheDocument();
+    expect(screen.getByText('14.8V (Chưa có % pin)')).toBeInTheDocument();
     expect(screen.getByText('BẢO TRÌ / KHÓA')).toBeInTheDocument();
   });
 
@@ -111,7 +111,7 @@ describe('TechnicalRobotsTab', () => {
 
     render(<TechnicalRobotsTab ctrl={ctrl} />);
 
-    expect(screen.getByText('EmergencyStopped – Đang khóa an toàn')).toBeInTheDocument();
+    expect(screen.getByText('Dừng khẩn cấp – Đang khóa an toàn')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Dừng' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Về Trạm Thay Pin' })).toBeDisabled();
   });
