@@ -426,12 +426,112 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
   const canvasDisplayHeight = Math.max(150, Math.round((effectiveMetadata.height || 600) * autoScale));
   const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
 
-  // Handle Zoom
-  const handleZoomIn = () => setZoom((prev) => Math.min(prev * 1.25, 5.0));
-  const handleZoomOut = () => setZoom((prev) => Math.max(prev / 1.25, 0.2));
+  // Auto-fit camera onto active tables/stations when they occupy only a small sub-region of the map
+  const computeAutoFitTransform = useCallback((): { zoom: number; pan: { x: number; y: number } } => {
+    if (mode !== 'simplified' || imageLoaded) {
+      return { zoom: 1, pan: { x: 0, y: 0 } };
+    }
+    const pts: Array<{ x: number; y: number }> = [];
+    for (const t of resolvedTables) {
+      if (typeof t.worldX === 'number' && typeof t.worldY === 'number') {
+        pts.push(rosToCanvasPixel(t.worldX, t.worldY, effectiveMetadata));
+      }
+    }
+    for (const s of resolvedStations) {
+      if (typeof s.worldX === 'number' && typeof s.worldY === 'number') {
+        pts.push(rosToCanvasPixel(s.worldX, s.worldY, effectiveMetadata));
+      }
+    }
+    if (pts.length === 0) return { zoom: 1, pan: { x: 0, y: 0 } };
+
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const p of pts) {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+    }
+
+    const mapW = effectiveMetadata.width || 800;
+    const mapH = effectiveMetadata.height || 600;
+    const pad = mapW <= 320 ? 28 : 48;
+    const boxW = Math.max(maxX - minX + pad * 2, 100);
+    const boxH = Math.max(maxY - minY + pad * 2, 80);
+
+    // Only auto-zoom when markers are clustered into < 65% of the full map
+    if (boxW / mapW >= 0.65 && boxH / mapH >= 0.65) {
+      return { zoom: 1, pan: { x: 0, y: 0 } };
+    }
+
+    const fitZoom = Math.min(Math.max(Math.min(mapW / boxW, mapH / boxH), 1), 4.2);
+    const centerX = (minX + maxX) / 2;
+    const centerY = (minY + maxY) / 2;
+    const totalScale = fitZoom * autoScale;
+    return {
+      zoom: fitZoom,
+      pan: {
+        x: canvasDisplayWidth / 2 - centerX * totalScale,
+        y: canvasDisplayHeight / 2 - centerY * totalScale,
+      },
+    };
+  }, [
+    mode,
+    imageLoaded,
+    resolvedTables,
+    resolvedStations,
+    effectiveMetadata,
+    autoScale,
+    canvasDisplayWidth,
+    canvasDisplayHeight,
+  ]);
+
+  const lastAutoFitKeyRef = useRef<string>('');
+  useEffect(() => {
+    if (mode !== 'simplified' || containerSize.width <= 0) return;
+    if (resolvedTables.length === 0 && resolvedStations.length === 0) return;
+    const key = `${effectiveMetadata.width}x${effectiveMetadata.height}:${imageLoaded ? 'img' : 'grid'}:${resolvedTables.length}:${resolvedStations.length}:${canvasDisplayWidth}x${canvasDisplayHeight}`;
+    if (lastAutoFitKeyRef.current === key) return;
+    lastAutoFitKeyRef.current = key;
+    const next = computeAutoFitTransform();
+    viewTransformRef.current = next;
+    setZoom(next.zoom);
+    setPan(next.pan);
+  }, [
+    mode,
+    containerSize.width,
+    effectiveMetadata.width,
+    effectiveMetadata.height,
+    imageLoaded,
+    resolvedTables.length,
+    resolvedStations.length,
+    canvasDisplayWidth,
+    canvasDisplayHeight,
+    computeAutoFitTransform,
+  ]);
+
+  // Handle Zoom (anchored to canvas center so markers never jump off-screen)
+  const zoomAroundCenter = (factor: number) => {
+    const { zoom: prevZoom, pan: prevPan } = viewTransformRef.current;
+    const nextZoom = Math.min(Math.max(prevZoom * factor, 0.2), 5.0);
+    if (nextZoom === prevZoom) return;
+    const cx = canvasDisplayWidth / 2;
+    const cy = canvasDisplayHeight / 2;
+    const scaleRatio = nextZoom / prevZoom;
+    const nextPan = {
+      x: cx - (cx - prevPan.x) * scaleRatio,
+      y: cy - (cy - prevPan.y) * scaleRatio,
+    };
+    viewTransformRef.current = { zoom: nextZoom, pan: nextPan };
+    setZoom(nextZoom);
+    setPan(nextPan);
+  };
+  const handleZoomIn = () => zoomAroundCenter(1.25);
+  const handleZoomOut = () => zoomAroundCenter(1 / 1.25);
   const handleResetView = () => {
-    setZoom(1);
-    setPan({ x: 0, y: 0 });
+    const next = computeAutoFitTransform();
+    viewTransformRef.current = next;
+    setZoom(next.zoom);
+    setPan(next.pan);
   };
 
   // Mouse pan handlers
@@ -519,15 +619,17 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
     }
 
     let foundTable: MapTableNode | null = null;
-    const hitRadiusPixel = mode === 'simplified' ? 28 : 22;
+    let bestTableDist = Infinity;
+    const markerScale = 1 / Math.pow(Math.max(zoom, 1), 0.7);
+    const hitRadiusPixel = (mode === 'simplified' ? 28 : 22) * markerScale;
 
     for (const table of resolvedTables) {
       if (table.worldX !== undefined && table.worldY !== undefined) {
         const tablePx = rosToCanvasPixel(table.worldX, table.worldY, effectiveMetadata);
         const dist = Math.hypot(rawPx - tablePx.x, rawPy - tablePx.y);
-        if (dist <= hitRadiusPixel) {
+        if (dist <= hitRadiusPixel && dist < bestTableDist) {
+          bestTableDist = dist;
           foundTable = table;
-          break;
         }
       }
     }
@@ -651,14 +753,23 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
       }
     }
 
+    let nearestTable: MapTableNode | null = null;
+    let bestDist = Infinity;
+    const markerScale = 1 / Math.pow(Math.max(zoom, 1), 0.7);
+    const effectiveTableRadius = hitRadiusTable * markerScale;
+
     for (const table of resolvedTables) {
       if (table.worldX !== undefined && table.worldY !== undefined) {
         const tablePx = rosToCanvasPixel(table.worldX, table.worldY, effectiveMetadata);
-        if (Math.hypot(rawPx - tablePx.x, rawPy - tablePx.y) <= hitRadiusTable) {
-          onSelectTable?.(table.id);
-          break;
+        const dist = Math.hypot(rawPx - tablePx.x, rawPy - tablePx.y);
+        if (dist <= effectiveTableRadius && dist < bestDist) {
+          bestDist = dist;
+          nearestTable = table;
         }
       }
+    }
+    if (nearestTable) {
+      onSelectTable?.(nearestTable.id);
     }
   };
 
@@ -706,11 +817,11 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
       // LAYER 1: BACKGROUND / SLAM OCCUPANCY GRID
       // =======================================================================
       if (mode === 'simplified') {
-        ctx.fillStyle = '#f8fafc';
+        ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, width, height);
 
         ctx.strokeStyle = '#e2e8f0';
-        ctx.lineWidth = 0.6;
+        ctx.lineWidth = 1;
         const gridSpacing = 40;
         for (let x = 0; x <= width; x += gridSpacing) {
           ctx.beginPath();
@@ -844,29 +955,31 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
         ctx.restore();
       }
 
-      resolvedStations.forEach((st) => {
-        const stNameUpper = (st.name || '').trim().toUpperCase();
-        const stTypeLower = (st.stationType || '').toLowerCase();
-        // Skip HOME (already drawn with 70x70cm visual dock zone) and DiningTable stations (drawn cleanly in Dining Tables layer)
-        if (stNameUpper === 'HOME' || stTypeLower === 'diningtable' || stTypeLower === 'table') {
-          return;
-        }
-        const stPx = rosToCanvasPixel(st.worldX, st.worldY, effectiveMetadata);
-        const isPickup = stTypeLower === 'pickup' || stTypeLower === 'kitchen';
-        ctx.fillStyle = isPickup ? '#0284c7' : '#eab308';
-        const boxW = isCompactArena ? 36 : 60;
-        const boxH = isCompactArena ? 20 : 40;
-        drawRoundedRectPath(ctx, stPx.x - boxW / 2, stPx.y - boxH / 2, boxW, boxH, 5);
-        ctx.fill();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
+      if (mode !== 'simplified') {
+        resolvedStations.forEach((st) => {
+          const stNameUpper = (st.name || '').trim().toUpperCase();
+          const stTypeLower = (st.stationType || '').toLowerCase();
+          // Skip HOME (already drawn with 70x70cm visual dock zone) and DiningTable stations (drawn cleanly in Dining Tables layer)
+          if (stNameUpper === 'HOME' || stTypeLower === 'diningtable' || stTypeLower === 'table') {
+            return;
+          }
+          const stPx = rosToCanvasPixel(st.worldX, st.worldY, effectiveMetadata);
+          const isPickup = stTypeLower === 'pickup' || stTypeLower === 'kitchen';
+          ctx.fillStyle = isPickup ? '#0284c7' : '#eab308';
+          const boxW = isCompactArena ? 36 : 60;
+          const boxH = isCompactArena ? 20 : 40;
+          drawRoundedRectPath(ctx, stPx.x - boxW / 2, stPx.y - boxH / 2, boxW, boxH, 5);
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
 
-        ctx.fillStyle = '#ffffff';
-        ctx.font = isCompactArena ? 'bold 8px sans-serif' : 'bold 10px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(st.name, stPx.x, stPx.y + 3);
-      });
+          ctx.fillStyle = '#ffffff';
+          ctx.font = isCompactArena ? 'bold 8px sans-serif' : 'bold 10px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(st.name, stPx.x, stPx.y + 3);
+        });
+      }
 
       if (kitchenLocation) {
         const kPx = rosToCanvasPixel(kitchenLocation.x, kitchenLocation.y, effectiveMetadata);
@@ -926,6 +1039,46 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
     }
 
     const arrivedTargetNorm = normalizeTableCode(arrivalAlert?.tableName);
+    // Dampen marker growth when zooming in so closely spaced tables separate cleanly
+    const invMarkerScale = 1 / Math.pow(Math.max(zoom, 1), 0.7);
+
+    // 2.2b Simplified mode stations: scale with invMarkerScale and omit yellow boxes directly under a dining table
+    if (mode === 'simplified') {
+      const isCompact = width <= 320 && height <= 320;
+      resolvedStations.forEach((st) => {
+        const stNameUpper = (st.name || '').trim().toUpperCase();
+        const stTypeLower = (st.stationType || '').toLowerCase();
+        if (stNameUpper === 'HOME' || stTypeLower === 'diningtable' || stTypeLower === 'table') {
+          return;
+        }
+        const isPickup = stTypeLower === 'pickup' || stTypeLower === 'kitchen';
+        const hasCoLocatedTable =
+          !isPickup &&
+          resolvedTables.some(
+            (t) =>
+              t.worldX !== undefined &&
+              t.worldY !== undefined &&
+              Math.hypot(t.worldX - st.worldX, t.worldY - st.worldY) < 0.25
+          );
+        if (hasCoLocatedTable) return;
+
+        const stPx = rosToCanvasPixel(st.worldX, st.worldY, effectiveMetadata);
+        ctx.fillStyle = isPickup ? '#0284c7' : '#eab308';
+        const boxW = (isCompact ? 34 : 52) * invMarkerScale;
+        const boxH = (isCompact ? 18 : 28) * invMarkerScale;
+        drawRoundedRectPath(ctx, stPx.x - boxW / 2, stPx.y - boxH / 2, boxW, boxH, 5 * invMarkerScale);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5 * invMarkerScale;
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `bold ${((isCompact ? 8 : 10) * invMarkerScale).toFixed(1)}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(isPickup ? 'Bếp' : st.name, stPx.x, stPx.y);
+      });
+    }
 
     // 2.3 Dining Tables
     resolvedTables.forEach((table) => {
@@ -939,18 +1092,19 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
 
       if (mode === 'simplified') {
         const isCompact = width <= 320 && height <= 320;
-        const radius = isCompact ? (isSelected ? 14 : 12) : (isSelected ? 24 : 20);
+        const baseRadius = isCompact ? (isSelected ? 14 : 12) : (isSelected ? 24 : 20);
+        const radius = baseRadius * invMarkerScale;
 
         // Arrival Halo Ring (Amber dashed ring from Figma 6:89)
         if (isArrivedTarget) {
           ctx.save();
           ctx.beginPath();
-          ctx.setLineDash([4, 3]);
-          ctx.arc(px.x, px.y, radius + 9, 0, Math.PI * 2);
+          ctx.setLineDash([4 * invMarkerScale, 3 * invMarkerScale]);
+          ctx.arc(px.x, px.y, radius + 9 * invMarkerScale, 0, Math.PI * 2);
           ctx.fillStyle = 'rgba(245, 158, 11, 0.16)';
           ctx.fill();
           ctx.strokeStyle = '#f59e0b';
-          ctx.lineWidth = 2;
+          ctx.lineWidth = 2 * invMarkerScale;
           ctx.stroke();
           ctx.setLineDash([]);
           ctx.restore();
@@ -959,11 +1113,11 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
         // Selection / Hover outer glow ring
         if (isSelected || isHovered) {
           ctx.beginPath();
-          ctx.arc(px.x, px.y, radius + 8, 0, Math.PI * 2);
+          ctx.arc(px.x, px.y, radius + 8 * invMarkerScale, 0, Math.PI * 2);
           ctx.fillStyle = isSelected ? 'rgba(37, 99, 235, 0.2)' : 'rgba(148, 163, 184, 0.15)';
           ctx.fill();
           ctx.strokeStyle = isSelected ? '#2563eb' : '#94a3b8';
-          ctx.lineWidth = 2;
+          ctx.lineWidth = 2 * invMarkerScale;
           ctx.stroke();
         }
 
@@ -993,16 +1147,22 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
         ctx.fillStyle = isSelected ? '#eff6ff' : '#ffffff';
         ctx.fill();
         ctx.strokeStyle = isSelected ? '#2563eb' : tableBorder;
-        ctx.lineWidth = isSelected || isArrivedTarget ? 3 : 2;
+        ctx.lineWidth = (isSelected || isArrivedTarget ? 3 : 2) * invMarkerScale;
         ctx.stroke();
 
         // Status indicator dot
         ctx.beginPath();
-        ctx.arc(px.x + radius - 4, px.y - radius + 4, 5, 0, Math.PI * 2);
+        ctx.arc(
+          px.x + radius - 4 * invMarkerScale,
+          px.y - radius + 4 * invMarkerScale,
+          5 * invMarkerScale,
+          0,
+          Math.PI * 2
+        );
         ctx.fillStyle = statusBadgeColor;
         ctx.fill();
         ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = 1.5 * invMarkerScale;
         ctx.stroke();
 
         // Table name text + +90° heading arrow on compact arena
@@ -1016,34 +1176,42 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
           ctx.translate(px.x, px.y);
           ctx.rotate(-tableYaw);
           ctx.beginPath();
-          ctx.moveTo(-4, 0);
-          ctx.lineTo(5, 0);
+          ctx.moveTo(-4 * invMarkerScale, 0);
+          ctx.lineTo(5 * invMarkerScale, 0);
           ctx.strokeStyle = '#1d4ed8';
-          ctx.lineWidth = 2;
+          ctx.lineWidth = 2 * invMarkerScale;
           ctx.stroke();
           ctx.beginPath();
-          ctx.moveTo(7, 0);
-          ctx.lineTo(2, -3.5);
-          ctx.lineTo(2, 3.5);
+          ctx.moveTo(7 * invMarkerScale, 0);
+          ctx.lineTo(2 * invMarkerScale, -3.5 * invMarkerScale);
+          ctx.lineTo(2 * invMarkerScale, 3.5 * invMarkerScale);
           ctx.closePath();
           ctx.fillStyle = '#1d4ed8';
           ctx.fill();
           ctx.restore();
 
-          ctx.font = 'bold 8px sans-serif';
+          ctx.font = `bold ${(8 * invMarkerScale).toFixed(1)}px sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'bottom';
-          ctx.lineWidth = 2.5;
+          ctx.lineWidth = 2.5 * invMarkerScale;
           ctx.strokeStyle = 'rgba(255,255,255,0.92)';
-          ctx.strokeText(shortName, px.x, px.y - radius - 3);
+          ctx.strokeText(shortName, px.x, px.y - radius - 3 * invMarkerScale);
           ctx.fillStyle = isSelected ? '#1d4ed8' : '#0f172a';
-          ctx.fillText(shortName, px.x, px.y - radius - 3);
+          ctx.fillText(shortName, px.x, px.y - radius - 3 * invMarkerScale);
         } else {
           ctx.fillStyle = isSelected ? '#1d4ed8' : '#0f172a';
-          ctx.font = 'bold 11px sans-serif';
+          ctx.font = `bold ${(11 * invMarkerScale).toFixed(1)}px sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(`Bàn ${shortName}`, px.x, px.y);
+
+          if (table.stationName) {
+            ctx.fillStyle = '#64748b';
+            ctx.font = `600 ${(8.5 * invMarkerScale).toFixed(1)}px "JetBrains Mono", monospace`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            ctx.fillText(table.stationName, px.x, px.y + radius + 3 * invMarkerScale);
+          }
         }
       } else {
         // Technical mode table rendering
@@ -1348,6 +1516,7 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
     zoom,
     autoScale,
     drawStaticLayers,
+    resolvedStations,
     resolvedTables,
     resolvedWaypoints,
     resolvedRobots,
@@ -1394,10 +1563,37 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
                 const activeRobot = (selectedRobotId ? robots.find(r => r.id === selectedRobotId) : null)
                   || robots.find(r => r.status === 'Delivering' || r.status === 'Arrived')
                   || robots[0];
+                const rStatus = (activeRobot.status || '').toLowerCase();
+                const isDelivering = rStatus === 'delivering' || rStatus === 'moving';
+                const isArrived = rStatus === 'arrived';
+                const isOffline = rStatus === 'offline';
+                const statusLabel = isArrived
+                  ? `Đã tới ${activeRobot.targetTable || 'bàn'}`
+                  : isDelivering
+                    ? activeRobot.targetTable
+                      ? `Đang giao → ${activeRobot.targetTable}`
+                      : 'Đang giao'
+                    : isOffline
+                      ? 'Ngoại tuyến'
+                      : 'Sẵn sàng';
+                const pillStyle = isArrived
+                  ? 'bg-amber-50 text-amber-800 border-amber-300'
+                  : isDelivering
+                    ? 'bg-blue-50 text-blue-700 border-blue-200'
+                    : isOffline
+                      ? 'bg-slate-100 text-slate-600 border-slate-300'
+                      : 'bg-emerald-50 text-emerald-700 border-emerald-200';
+                const dotStyle = isArrived
+                  ? 'bg-amber-500'
+                  : isDelivering
+                    ? 'bg-blue-600'
+                    : isOffline
+                      ? 'bg-slate-400'
+                      : 'bg-emerald-500';
                 return (
-                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono font-bold flex items-center gap-1 whitespace-nowrap">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                    {activeRobot.name || activeRobot.id}: {activeRobot.yaw !== undefined ? `${(activeRobot.yaw).toFixed(2)} rad` : 'Sẵn sàng'}
+                  <span className={`text-[11px] px-2 py-0.5 rounded-full border font-mono font-bold flex items-center gap-1 whitespace-nowrap ${pillStyle}`}>
+                    <span className={`w-1.5 h-1.5 rounded-full ${dotStyle}`} />
+                    {activeRobot.name || activeRobot.id}: {statusLabel}
                   </span>
                 );
               })()}
@@ -1609,7 +1805,9 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
       {/* Main Interactive Canvas Area */}
       <div
         ref={containerRef}
-        className={`relative flex-1 overflow-hidden overscroll-contain flex items-center justify-center cursor-grab active:cursor-grabbing min-h-[420px] sm:min-h-[520px] lg:min-h-[580px] w-full ${mode === 'simplified' ? 'bg-slate-100/70' : 'bg-slate-950'
+        className={`relative overflow-hidden overscroll-contain flex items-center justify-center w-full ${hoveredTable ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'} ${mode === 'simplified'
+            ? 'bg-slate-100/70 min-h-[380px] sm:min-h-[460px] max-h-[580px] py-2'
+            : 'flex-1 bg-slate-950 min-h-[420px] sm:min-h-[520px] lg:min-h-[580px]'
           }`}
       >
         {mode === 'technical' && resolvedWaypoints.length === 0 && (
@@ -1659,7 +1857,15 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
                         : 'bg-slate-200 text-slate-700'
                   }`}
               >
-                {hoveredTable.status.toUpperCase()}
+                {hoveredTable.status === 'waiting'
+                  ? 'Chờ món'
+                  : hoveredTable.status === 'serving'
+                    ? 'Đang phục vụ'
+                    : hoveredTable.status === 'served'
+                      ? 'Đã phục vụ'
+                      : hoveredTable.status === 'occupied'
+                        ? 'Có khách'
+                        : 'Bàn trống'}
               </span>
             </div>
             {mode === 'technical' && (
@@ -1787,9 +1993,9 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
 
       {/* Map Legend Footer */}
       {mode === 'simplified' ? (
-        <div className="px-3 py-1.5 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-3 text-[11px] sm:text-xs text-slate-600">
-          <div className="flex items-center gap-2.5 sm:gap-3 overflow-x-auto no-scrollbar py-0.5">
-            <span className="font-bold text-slate-700 shrink-0">Chú thích sơ đồ:</span>
+        <div className="px-3 py-2 bg-slate-50 border-t border-slate-200 flex flex-col gap-1 text-[11px] sm:text-xs text-slate-600">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="font-bold text-slate-700 shrink-0">Chú thích:</span>
             <span className="flex items-center gap-1 shrink-0">
               <span className="w-2.5 h-2.5 rounded-full bg-amber-400" /> Chờ món
             </span>
@@ -1806,11 +2012,11 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
               <span className="w-2.5 h-2.5 rounded-full bg-slate-400" /> Bàn trống
             </span>
             <span className="flex items-center gap-1 text-blue-700 font-bold shrink-0">
-              <span className="w-2.5 h-2.5 rounded bg-blue-600" /> Robot AMR
+              <span className="w-2.5 h-2.5 rounded bg-blue-600" /> Robot
             </span>
           </div>
-          <span className="text-xs text-slate-500 font-mono truncate">
-            Nhấp bàn trên sơ đồ để chọn lệnh • Tự động khớp lệnh KDS
+          <span className="text-[11px] text-slate-500">
+            Chạm vào bàn trên sơ đồ để chọn khay giao món • Cuộn hoặc bấm + / - để phóng to vào tâm bản đồ
           </span>
         </div>
       ) : (

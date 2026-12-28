@@ -107,7 +107,7 @@ export const KdsTrayDispatchConsole: React.FC<{ ctrl: StaffKdsController }> = ({
                   {activeTrayTarget === "tray1" && (
                     <span className="w-1.5 h-1.5 rounded-full bg-[#0062FF] shrink-0" />
                   )}
-                  <span>{activeTrayTarget === "tray1" ? "Nhận bản đồ" : "Gán bản đồ"}</span>
+                  <span>{activeTrayTarget === "tray1" ? "Chọn từ bản đồ" : "Dùng bản đồ"}</span>
                 </button>
               )}
               <button
@@ -264,7 +264,7 @@ export const KdsTrayDispatchConsole: React.FC<{ ctrl: StaffKdsController }> = ({
                   {activeTrayTarget === "tray2" && (
                     <span className="w-1.5 h-1.5 rounded-full bg-[#0062FF] shrink-0" />
                   )}
-                  <span>{activeTrayTarget === "tray2" ? "Nhận bản đồ" : "Gán bản đồ"}</span>
+                  <span>{activeTrayTarget === "tray2" ? "Chọn từ bản đồ" : "Dùng bản đồ"}</span>
                 </button>
               )}
               <button
@@ -423,7 +423,10 @@ export const KdsTrayDispatchConsole: React.FC<{ ctrl: StaffKdsController }> = ({
             <div className="px-3 py-2.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <div className="font-mono font-bold text-xs text-slate-900 truncate">
-                  {effectiveRobot.code} ({effectiveRobot.name})
+                  {effectiveRobot.code}
+                  {effectiveRobot.name && effectiveRobot.name !== effectiveRobot.code
+                    ? ` (${effectiveRobot.name})`
+                    : ""}
                 </div>
                 <div className="text-[11px] text-slate-500 truncate mt-0.5">
                   {effectiveRobot.currentZone} · Sẵn sàng

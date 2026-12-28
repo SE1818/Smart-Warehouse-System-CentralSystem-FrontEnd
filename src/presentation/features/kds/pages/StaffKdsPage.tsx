@@ -51,10 +51,10 @@ export const StaffKdsPage: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[minmax(0,1fr)_410px] gap-3.5 max-w-[1920px] mx-auto w-full">
             <AssistedDropoffBanner ctrl={ctrl} />
             <KdsFloorMapSection ctrl={ctrl} />
-            {/* RIGHT COLUMN: TRAY SETUP & AUTO-SELECT ROBOT DISPATCH */}
+            {/* RIGHT COLUMN: ACTIVE MISSION FIRST, THEN TABLE & TRAY DISPATCH */}
             <div className="min-w-0 flex flex-col gap-2.5">
-              <KdsTargetTableBanner ctrl={ctrl} />
               <KdsActiveMissionMonitor ctrl={ctrl} />
+              <KdsTargetTableBanner ctrl={ctrl} />
               <KdsTrayDispatchConsole ctrl={ctrl} />
               <KdsMissionQueuePanel ctrl={ctrl} />
             </div>

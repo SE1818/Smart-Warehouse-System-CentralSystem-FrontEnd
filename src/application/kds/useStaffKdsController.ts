@@ -2730,7 +2730,11 @@ export function useStaffKdsController() {
         id: r.id,
         code: r.code,
         name: r.name,
-        status: isExecutingActiveSeq && currentWorkflowStep === 3 ? "Arrived" : r.status,
+        status: isExecutingActiveSeq
+          ? currentWorkflowStep === 3
+            ? "Arrived"
+            : "Delivering"
+          : r.status,
         battery: live?.socValid && typeof live?.batteryLevel === "number" ? Math.round(live.batteryLevel) : r.battery,
         currentZone: live?.destination || r.currentZone,
         worldX: hasValidPose && typeof live?.currentX === "number" ? live.currentX : undefined,

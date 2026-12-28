@@ -239,7 +239,7 @@ export const KdsRerouteTableModal: React.FC<{ ctrl: StaffKdsController }> = ({ c
                     : currentWorkflowStep === 1
                       ? `Món ăn đang ở quầy bếp. Đổi bàn lúc này sẽ cập nhật ngay bàn đích xuất phát cho Khay ${rerouteLegIndex + 1}, robot sẽ xuất bến đi thẳng tới bàn mới.`
                       : currentWorkflowStep === 2
-                        ? `Robot đang chạy tới ${activeSequence.legs[rerouteLegIndex]?.tableNo || "Bàn cũ"}. Hệ thống sẽ gửi lệnh chuyển hướng lập tức để AMR đổi lộ trình trong thời gian thực sang bàn mới mà không cần quay về bếp.`
+                        ? `Robot đang chạy tới ${activeSequence.legs[rerouteLegIndex]?.tableNo || "Bàn cũ"}. Hệ thống sẽ gửi lệnh chuyển hướng lập tức để robot đổi lộ trình trong thời gian thực sang bàn mới mà không cần quay về bếp.`
                         : currentWorkflowStep === 3
                           ? `Robot đã dừng tại ${activeSequence.legs[rerouteLegIndex]?.tableNo || "Bàn cũ"}. Bạn có thể chọn bàn mới để robot di chuyển tiếp, hoặc nhân viên tại sảnh hỗ trợ chuyển món từ khay tới bàn của khách.`
                           : "Robot đã hoàn tất trả món và đang trở về trạm bếp. Chọn bàn mới nếu cần điều hướng robot phục vụ tiếp."}

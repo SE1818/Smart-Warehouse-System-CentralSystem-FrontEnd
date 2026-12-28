@@ -32,7 +32,7 @@ export const KdsStickyBottomDispatchBar: React.FC<{ ctrl: StaffKdsController }> 
                     : "Chưa bật khay"}
             </div>
             <div className="text-xs text-slate-500 font-mono truncate flex items-center gap-1.5 mt-0.5">
-              <span>AMR:</span>
+              <span>Robot:</span>
               <strong className="text-blue-600 font-bold">
                 {effectiveRobot?.code || "Chưa có"}
               </strong>

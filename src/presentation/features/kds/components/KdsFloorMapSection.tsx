@@ -41,9 +41,9 @@ export const KdsFloorMapSection: React.FC<{ ctrl: StaffKdsController }> = ({ ctr
   return (
     <>
         {/* LEFT / CENTER COLUMN: TABLE FLOOR MAP */}
-        <div className="min-w-0 flex flex-col gap-3">
+        <div className="min-w-0 flex flex-col gap-3 lg:self-start lg:sticky lg:top-0">
           {/* Interactive Table Section */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-3 sm:p-3.5 shadow-2xs flex-1 flex flex-col">
+          <div className="bg-white rounded-2xl border border-slate-200 p-3 sm:p-3.5 shadow-2xs flex flex-col">
             {/* Table Area Header */}
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2 pb-2 border-b border-slate-100">
               <div className="flex flex-col gap-1.5 min-w-0">
@@ -164,7 +164,7 @@ export const KdsFloorMapSection: React.FC<{ ctrl: StaffKdsController }> = ({ ctr
                 chimeEnabled={isChimeEnabled}
                 onToggleChime={handleToggleChime}
                 arrivalAlert={mapArrivalAlert}
-                className="flex-1 min-h-[540px] lg:min-h-[620px]"
+                className="w-full"
               />
             ) : tables.length === 0 ? (
               <div className="p-12 text-center bg-slate-50/60 rounded-2xl border border-dashed border-slate-200 space-y-2">

@@ -25,7 +25,7 @@ export const KdsRerouteConflictModal: React.FC<{ ctrl: StaffKdsController }> = (
                   Xung Đột Đổi Bàn: Robot Đã Đến Trạm Cũ
                 </h3>
                 <p className="text-xs text-rose-700 mt-1">
-                  Robot AMR đã hoàn thành hành trình tới{" "}
+                  Robot đã hoàn thành hành trình tới{" "}
                   <strong>{rerouteConflictModal.oldTableNo}</strong> trước khi
                   lệnh đổi sang{" "}
                   <strong>{rerouteConflictModal.newTableNo}</strong> được xử lý.

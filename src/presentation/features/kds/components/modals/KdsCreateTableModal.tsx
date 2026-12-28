@@ -33,7 +33,7 @@ export const KdsCreateTableModal: React.FC<{ ctrl: StaffKdsController }> = ({ ct
                   <span>Thêm Bàn Ăn Mới</span>
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Tạo thủ công bàn ăn và liên kết trạm dừng Robot AMR.
+                  Tạo thủ công bàn ăn và liên kết trạm dừng robot.
                 </p>
               </div>
               <button

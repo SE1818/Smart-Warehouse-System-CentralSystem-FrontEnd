@@ -29,7 +29,7 @@ export const KdsAssignStationModal: React.FC<{ ctrl: StaffKdsController }> = ({ 
                   <span>Gán Trạm Dừng Robot</span>
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Liên kết bàn ăn với tọa độ điểm dừng của Robot AMR trên bản đồ mặt bằng.
+                  Liên kết bàn ăn với tọa độ điểm dừng của robot trên bản đồ mặt bằng.
                 </p>
               </div>
               <button
@@ -100,7 +100,7 @@ export const KdsAssignStationModal: React.FC<{ ctrl: StaffKdsController }> = ({ 
                   <span>Cơ chế điều phối tự động:</span>
                 </span>
                 <p className="text-purple-700 leading-relaxed">
-                  Khi bếp phát lệnh giao món tới bàn này, Robot AMR sẽ tự động di chuyển đến tọa độ của trạm được chọn để phục vụ.
+                  Khi bếp phát lệnh giao món tới bàn này, robot sẽ tự động di chuyển đến tọa độ của trạm được chọn để phục vụ.
                 </p>
               </div>
             </div>

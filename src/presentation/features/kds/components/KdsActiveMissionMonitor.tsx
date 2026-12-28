@@ -7,12 +7,8 @@ import {
   Navigation,
   X,
   SkipForward,
+  ArrowRightLeft,
 } from "lucide-react";
-import {
-  formatTransferStatusLabel,
-  formatCommandTypeLabel,
-  formatCommandStatusLabel,
-} from "@/domain/services/transferFormattingService";
 import type { StaffKdsController } from "@/application/kds/useStaffKdsController";
 
 export const KdsActiveMissionMonitor: React.FC<{ ctrl: StaffKdsController }> = ({
@@ -24,13 +20,13 @@ export const KdsActiveMissionMonitor: React.FC<{ ctrl: StaffKdsController }> = (
     setActiveSequence,
     setMissionPhase,
     isConfirmingTable,
-    liveTaskAudit,
     handleConfirmNextTable,
     isTaskPaused,
     isDeferringStop,
     handleTogglePauseTask,
     handleDeferCurrentStop,
     handleOpenAbortModal,
+    handleOpenWorkflowRerouteModal,
   } = ctrl;
 
   if (!activeSequence) return null;
@@ -67,7 +63,10 @@ export const KdsActiveMissionMonitor: React.FC<{ ctrl: StaffKdsController }> = (
             <span className="font-mono text-slate-700 font-medium">
               {activeSequence.robotCode}
             </span>
-            <span>({activeSequence.robotName})</span>
+            {activeSequence.robotName &&
+              activeSequence.robotName !== activeSequence.robotCode && (
+                <span>({activeSequence.robotName})</span>
+              )}
             <span className="text-slate-300">·</span>
             <span>Bắt đầu {activeSequence.startTime}</span>
           </div>
@@ -223,49 +222,6 @@ export const KdsActiveMissionMonitor: React.FC<{ ctrl: StaffKdsController }> = (
             </div>
           </div>
 
-          {/* Compact 5-Stage Lifecycle Summary */}
-          {(() => {
-            const reqSt = (
-              liveTaskAudit?.request?.status ||
-              (missionPhase === "arrived" ? "arrived" : "in_transit")
-            ).toLowerCase();
-            const cmdItem = liveTaskAudit?.commands?.[0];
-            const cmdSt = (
-              cmdItem?.status ||
-              (missionPhase === "arrived" ? "executed" : "executing")
-            ).toLowerCase();
-            const latestResp = liveTaskAudit?.responses?.[0];
-            const logSt = (
-              liveTaskAudit?.transferLog?.statusResult || reqSt
-            ).toLowerCase();
-            const stages = [
-              { k: "1. Yêu cầu", v: formatTransferStatusLabel(reqSt) },
-              { k: "2. Lệnh", v: `${formatCommandTypeLabel(cmdItem?.commandType)} · ${formatCommandStatusLabel(cmdSt)}` },
-              { k: "3. Phản hồi", v: formatTransferStatusLabel(latestResp?.status || (missionPhase === "arrived" ? "arrived" : "in_transit")) },
-              { k: "4. Nhật ký", v: formatTransferStatusLabel(logSt) },
-              { k: "5. Trả món", v: missionPhase === "arrived" ? "Chờ lấy" : "Đang đến" },
-            ];
-            return (
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-1">
-                {stages.map((st, idx) => (
-                  <div
-                    key={st.k}
-                    className={`px-2 py-1.5 rounded-md border text-[10px] ${
-                      idx === 4 && missionPhase === "arrived"
-                        ? "bg-amber-50 border-amber-300 text-amber-900"
-                        : "bg-slate-50/70 border-slate-200 text-slate-600"
-                    }`}
-                  >
-                    <div className="font-medium truncate">{st.k}</div>
-                    <div className="font-mono font-semibold text-slate-900 truncate mt-0.5">
-                      {st.v}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            );
-          })()}
-
           {/* Single Unified Confirmation Button */}
           <button
             type="button"
@@ -327,22 +283,35 @@ export const KdsActiveMissionMonitor: React.FC<{ ctrl: StaffKdsController }> = (
             </button>
           )}
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-1.5">
+            <button
+              type="button"
+              onClick={() =>
+                handleOpenWorkflowRerouteModal(activeSequence.currentLegIndex)
+              }
+              className="h-8 px-2 rounded-lg text-[11px] font-semibold border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-[#0062FF] transition-colors cursor-pointer flex items-center justify-center gap-1 whitespace-nowrap"
+              title="Đổi bàn đích đến cho chuyến đang giao"
+            >
+              <ArrowRightLeft className="w-3.5 h-3.5 shrink-0" />
+              <span>Đổi Bàn</span>
+            </button>
+
             <button
               type="button"
               onClick={handleTogglePauseTask}
-              className={`h-8 px-3 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
+              className={`h-8 px-2 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer flex items-center justify-center gap-1 whitespace-nowrap ${
                 isTaskPaused
                   ? "bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100"
                   : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
               }`}
+              title={isTaskPaused ? "Tiếp Tục Di Chuyển" : "Tạm Dừng Tránh Vật Cản"}
             >
               {isTaskPaused ? (
-                <Play className="w-3.5 h-3.5 text-amber-700" />
+                <Play className="w-3.5 h-3.5 text-amber-700 shrink-0" />
               ) : (
-                <Pause className="w-3.5 h-3.5 text-slate-500" />
+                <Pause className="w-3.5 h-3.5 text-slate-500 shrink-0" />
               )}
-              <span>
+              <span className="truncate">
                 {isTaskPaused ? "Tiếp Tục Di Chuyển" : "Tạm Dừng Tránh Vật Cản"}
               </span>
             </button>
@@ -350,11 +319,11 @@ export const KdsActiveMissionMonitor: React.FC<{ ctrl: StaffKdsController }> = (
             <button
               type="button"
               onClick={handleOpenAbortModal}
-              className="h-8 px-3 rounded-lg text-[11px] font-semibold border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+              className="h-8 px-2 rounded-lg text-[11px] font-semibold border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 transition-colors cursor-pointer flex items-center justify-center gap-1 whitespace-nowrap"
               title="Dừng khẩn cấp và hủy nhiệm vụ điều phối hiện tại"
             >
-              <X className="w-3.5 h-3.5 text-rose-600" />
-              <span>Hủy Lệnh / Dừng Xe</span>
+              <X className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+              <span className="truncate">Hủy Lệnh / Dừng Xe</span>
             </button>
           </div>
         </div>

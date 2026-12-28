@@ -1,25 +1,15 @@
 import React from "react";
-import { Check, Plus, Target } from "lucide-react";
+import { Target } from "lucide-react";
 import { formatTableShortCode } from "@/domain/services/tableDomainService";
 import type { StaffKdsController } from "@/application/kds/useStaffKdsController";
 
 export const KdsTargetTableBanner: React.FC<{ ctrl: StaffKdsController }> = ({ ctrl }) => {
   const {
-    isTray1Active,
-    setIsTray1Active,
-    isTray2Active,
-    setIsTray2Active,
-    tray1Table,
-    setTray1Table,
-    tray2Table,
-    setTray2Table,
-    setActiveTrayTarget,
     setIsAssignStationModalOpen,
     setAssignStationTableId,
     setAssignStationTargetStationId,
     pendingOrders,
     activeOrderId,
-    showToast,
     highlightedPanel,
     pendingOrdersSectionRef,
     currentSelectedTable,
@@ -50,7 +40,7 @@ export const KdsTargetTableBanner: React.FC<{ ctrl: StaffKdsController }> = ({ c
           ? "Đã phục vụ"
           : currentSelectedTable.status === "occupied"
             ? "Đang dùng bữa"
-            : "Đang đón khách";
+            : "Bàn trống";
 
   return (
     <>
@@ -106,8 +96,8 @@ export const KdsTargetTableBanner: React.FC<{ ctrl: StaffKdsController }> = ({ c
           <button
             type="button"
             onClick={() => {
-              setAssignStationTableId(currentSelectedTable.id);
-              setAssignStationTargetStationId(currentSelectedTable.stationId || "");
+              setAssignStationTableId(hasSelectedTable ? currentSelectedTable.id : "");
+              setAssignStationTargetStationId(hasSelectedTable ? currentSelectedTable.stationId || "" : "");
               setIsAssignStationModalOpen(true);
             }}
             className="text-[11px] font-semibold text-[#0062FF] hover:underline cursor-pointer whitespace-nowrap shrink-0"
@@ -115,78 +105,6 @@ export const KdsTargetTableBanner: React.FC<{ ctrl: StaffKdsController }> = ({ c
             {hasStation ? "Đổi trạm" : "Gán trạm"}
           </button>
         </div>
-
-        {/* Tier 3: Quick Tray Assignment Bar */}
-        {currentSelectedTable.id !== "Chưa có" && (
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                if (tray1Table === currentSelectedTable.name) {
-                  setTray1Table("");
-                  showToast(
-                    `Đã bỏ ${currentSelectedTable.name} khỏi Khay 1 (Tầng Dưới)`,
-                    "info",
-                  );
-                } else {
-                  setTray1Table(currentSelectedTable.name);
-                  setIsTray1Active(true);
-                  setActiveTrayTarget("tray1");
-                  showToast(
-                    `Đã chọn ${currentSelectedTable.name} cho Khay 1 (Tầng Dưới)`,
-                    "info",
-                  );
-                }
-              }}
-              className={`h-8 px-2.5 rounded-lg text-xs font-semibold border transition-colors flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                isTray1Active && tray1Table === currentSelectedTable.name
-                  ? "bg-[#0062FF] hover:bg-[#0052CC] text-white border-[#0062FF]"
-                  : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
-              }`}
-              title="Chọn/bỏ bàn này cho Khay 1 (Tầng Dưới)"
-            >
-              {isTray1Active && tray1Table === currentSelectedTable.name ? (
-                <Check className="w-3.5 h-3.5 shrink-0" />
-              ) : (
-                <Plus className="w-3.5 h-3.5 shrink-0 text-slate-500" />
-              )}
-              <span>Khay 1 · Tầng dưới</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (tray2Table === currentSelectedTable.name) {
-                  setTray2Table("");
-                  showToast(
-                    `Đã bỏ ${currentSelectedTable.name} khỏi Khay 2 (Tầng Trên)`,
-                    "info",
-                  );
-                } else {
-                  setTray2Table(currentSelectedTable.name);
-                  setIsTray2Active(true);
-                  setActiveTrayTarget("tray2");
-                  showToast(
-                    `Đã chọn ${currentSelectedTable.name} cho Khay 2 (Tầng Trên)`,
-                    "info",
-                  );
-                }
-              }}
-              className={`h-8 px-2.5 rounded-lg text-xs font-semibold border transition-colors flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                isTray2Active && tray2Table === currentSelectedTable.name
-                  ? "bg-[#0062FF] hover:bg-[#0052CC] text-white border-[#0062FF]"
-                  : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
-              }`}
-              title="Chọn/bỏ bàn này cho Khay 2 (Tầng Trên)"
-            >
-              {isTray2Active && tray2Table === currentSelectedTable.name ? (
-                <Check className="w-3.5 h-3.5 shrink-0" />
-              ) : (
-                <Plus className="w-3.5 h-3.5 shrink-0 text-slate-500" />
-              )}
-              <span>Khay 2 · Tầng trên</span>
-            </button>
-          </div>
-        )}
       </div>
 
       {/* Pending Orders Card */}
