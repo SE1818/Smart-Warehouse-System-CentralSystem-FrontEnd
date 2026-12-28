@@ -304,7 +304,7 @@ export const robotService = {
 
       const response = await apiClient.get<SlamMapResponse>('/v1/robots/map/active', {
         params: { _t: Date.now() },
-        headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache' },
+        headers: { 'Cache-Control': 'no-cache' },
       });
 
       if (response.data && response.data.mapId) {
@@ -429,7 +429,7 @@ export const robotService = {
 
       const response = await apiClient.get<SlamMapWaypointDto[]>('/v1/robots/map/waypoints', {
         params: { _t: Date.now() },
-        headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache' },
+        headers: { 'Cache-Control': 'no-cache' },
       });
 
       if (response.data && Array.isArray(response.data) && response.data.length > 0) {

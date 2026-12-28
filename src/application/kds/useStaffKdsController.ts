@@ -1368,10 +1368,13 @@ export function useStaffKdsController() {
           status: apiStatus,
         });
       }
+      const displayTableName = table.name.trim().toLowerCase().startsWith("bàn")
+        ? table.name
+        : `Bàn ${table.name}`;
       showToast(
         newStatus === "occupied"
-          ? `Bàn ${table.name} đã nhận khách (Có khách ngồi dùng bữa)!`
-          : `Đã dọn dẹp và trả ${table.name} về Bàn Trống sẵn sàng!`,
+          ? `${displayTableName} đã nhận khách (Có khách ngồi dùng bữa)!`
+          : `Đã dọn dẹp và trả ${displayTableName} về Bàn Trống sẵn sàng!`,
         "success",
       );
     } catch {
@@ -2097,11 +2100,15 @@ export function useStaffKdsController() {
     const targetTable = tables.find(
       (t) => t.id === assignStationTableId || t.tableNo === assignStationTableId,
     );
+    if (!targetTable) {
+      setNearestStationCandidates([]);
+      return;
+    }
     let cancelled = false;
     const loadNearest = async () => {
       const candidates = await tableService.getNearestDropoffStations(
-        targetTable?.id || assignStationTableId,
-        typeof targetTable?.worldX === "number" && typeof targetTable?.worldY === "number"
+        targetTable.id,
+        typeof targetTable.worldX === "number" && typeof targetTable.worldY === "number"
           ? { tableWorldX: targetTable.worldX, tableWorldY: targetTable.worldY }
           : undefined,
       );
@@ -2541,8 +2548,9 @@ export function useStaffKdsController() {
   };
 
   const handleOpenQuickAssignStation = () => {
-    setAssignStationTableId(currentSelectedTable.id);
-    setAssignStationTargetStationId(currentSelectedTable.stationId || "");
+    const validTable = tables.find((t) => t.id === currentSelectedTable.id);
+    setAssignStationTableId(validTable ? validTable.id : "");
+    setAssignStationTargetStationId(validTable?.stationId || "");
     setIsAssignStationModalOpen(true);
     setIsMobileMenuOpen(false);
   };
@@ -2702,26 +2710,8 @@ export function useStaffKdsController() {
         ? activeSequence.legs[activeSequence.currentLegIndex]
         : undefined;
 
-    const baseRobots: RobotFleetItem[] =
-      robots.length > 0
-        ? robots
-        : liveRobots.map((lr) => ({
-            id: lr.id,
-            code: lr.name || lr.id,
-            name: lr.name || lr.id,
-            status:
-              lr.status === "Moving"
-                ? "Delivering"
-                : lr.status === "SwappingBattery"
-                  ? "SwappingBattery"
-                  : lr.status === "Offline" || lr.status === "Error"
-                    ? "Offline"
-                    : "Idle",
-            battery: Math.round(lr.battery ?? 100),
-            currentZone: lr.destination || "Bếp Trung Tâm",
-          }));
-
-    return baseRobots.map((r) => {
+    // ETM-02: Only render robots assigned to the current tenant; liveRobots only enriches telemetry.
+    return robots.map((r) => {
       const live = liveRobots.find(
         (lr) =>
           lr.id === r.id ||
