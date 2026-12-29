@@ -7,8 +7,9 @@ import {
   Plus,
   FileSpreadsheet,
   X,
-  ChevronLeft,
   ChevronRight,
+  PanelLeftClose,
+  PanelLeftOpen,
   RefreshCw,
 } from "lucide-react";
 import type { StaffKdsController } from "@/application/kds/useStaffKdsController";
@@ -44,12 +45,18 @@ export const KdsSidebar: React.FC<{ ctrl: StaffKdsController }> = ({ ctrl }) => 
   const renderKdsSidebarContent = (collapsed: boolean) => (
     <div className="flex flex-col h-full bg-white text-slate-700 select-none overflow-hidden">
       {/* Brand Header */}
-      <div className="h-14 px-3.5 flex items-center justify-between border-b border-slate-200 shrink-0">
+      <div
+        className={`${
+          collapsed
+            ? "py-2.5 px-2 flex flex-col items-center justify-center gap-2"
+            : "h-14 px-3.5 flex items-center justify-between gap-2"
+        } border-b border-slate-200 shrink-0`}
+      >
         <Link
           to="/staff"
           onClick={() => setIsMobileMenuOpen(false)}
           className={`flex items-center gap-2.5 min-w-0 ${
-            collapsed ? "justify-center w-full" : ""
+            collapsed ? "justify-center" : ""
           }`}
           title="VORA Staff KDS"
         >
@@ -74,12 +81,24 @@ export const KdsSidebar: React.FC<{ ctrl: StaffKdsController }> = ({ ctrl }) => 
 
         <button
           type="button"
-          onClick={() => setIsMobileMenuOpen(false)}
-          className="lg:hidden p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 cursor-pointer"
-          aria-label="Đóng thanh điều hướng"
+          onClick={toggleSidebarCollapse}
+          className="hidden lg:inline-flex items-center justify-center w-7 h-7 rounded-lg border bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900 hover:border-slate-300 transition-colors cursor-pointer shrink-0"
+          title={collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng"}
+          aria-label={collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng"}
         >
-          <X className="w-5 h-5" />
+          {collapsed ? <PanelLeftOpen className="w-3.5 h-3.5" /> : <PanelLeftClose className="w-3.5 h-3.5" />}
         </button>
+
+        {!collapsed && (
+          <button
+            type="button"
+            onClick={() => setIsMobileMenuOpen(false)}
+            className="lg:hidden p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 cursor-pointer shrink-0"
+            aria-label="Đóng thanh điều hướng"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        )}
       </div>
 
       {/* Store Identity Card */}
@@ -273,25 +292,6 @@ export const KdsSidebar: React.FC<{ ctrl: StaffKdsController }> = ({ ctrl }) => 
             <LogOut className="w-4 h-4" />
           </Link>
         )}
-      </div>
-
-      {/* Desktop Collapse / Expand Rail Button */}
-      <div className="hidden lg:block px-3 py-1.5 border-t border-slate-200 bg-slate-50/50 shrink-0">
-        <button
-          type="button"
-          onClick={toggleSidebarCollapse}
-          className="w-full flex items-center justify-center gap-1.5 py-1 text-[11px] text-slate-500 hover:text-slate-900 rounded-md hover:bg-slate-100 transition-colors font-medium cursor-pointer"
-          title={collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng"}
-        >
-          {collapsed ? (
-            <ChevronRight className="w-4 h-4" />
-          ) : (
-            <>
-              <ChevronLeft className="w-3.5 h-3.5" />
-              <span>Thu gọn menu</span>
-            </>
-          )}
-        </button>
       </div>
     </div>
   );
