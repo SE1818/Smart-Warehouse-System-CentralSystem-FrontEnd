@@ -29,15 +29,23 @@ describe('robotMonitorService', () => {
     expect(res.data[0].commandType).toBe('move');
   });
 
-  it('sendCommand', async () => {
+  it('sendCommand posts commandType and parameters to /v1/robots/:id/commands', async () => {
     post.mockResolvedValue({ data: { commandId: 'cmd1' } });
     await robotMonitorService.sendCommand('r1', 'move', { x: 10, y: 20 });
-    expect(post).toHaveBeenCalled();
+    expect(post).toHaveBeenCalledWith('/v1/robots/r1/commands', {
+      commandType: 'move',
+      parameters: { x: 10, y: 20 },
+    });
   });
 
-  it('emergencyStop', async () => {
+  it('emergencyStop posts to /v1/robots/:id/emergency-stop with optional issuedBy query param', async () => {
     post.mockResolvedValue({ data: {} });
     await robotMonitorService.emergencyStop('r1');
-    expect(post).toHaveBeenCalled();
+    expect(post).toHaveBeenCalledWith('/v1/robots/r1/emergency-stop', undefined, undefined);
+
+    await robotMonitorService.emergencyStop('r1', 'Tech Lead');
+    expect(post).toHaveBeenLastCalledWith('/v1/robots/r1/emergency-stop', undefined, {
+      params: { issuedBy: 'Tech Lead' },
+    });
   });
 });

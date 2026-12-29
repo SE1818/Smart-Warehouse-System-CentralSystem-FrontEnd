@@ -89,6 +89,29 @@ describe('LoginPage', () => {
     expect(await screen.findByText('Mật khẩu phải có ít nhất 6 ký tự.')).toBeInTheDocument();
   });
 
+  it('[B] accepts exact minimum boundary password length (6 characters)', async () => {
+    const user = userEvent.setup();
+    vi.mocked(authService.login).mockResolvedValueOnce({
+      accessToken: 'mock.eyJzdWIiOiIxMjMiLCJyb2xlIjoic3RhZmYifQ==.token',
+      refreshToken: 'rt-min',
+      accessTokenExpiresIn: '3600',
+      role: 'staff',
+      email: 'test@example.com',
+    });
+
+    renderLoginPage();
+    await user.type(getEmailInput(), 'test@example.com');
+    await user.type(getPasswordInput(), '123456');
+    await submitForm();
+
+    await waitFor(() => {
+      expect(authService.login).toHaveBeenCalledWith({
+        email: 'test@example.com',
+        password: '123456',
+      });
+    });
+  });
+
   it('should show loading state during login', async () => {
     const user = userEvent.setup();
     vi.mocked(authService.login).mockImplementation(() => new Promise(() => {}));

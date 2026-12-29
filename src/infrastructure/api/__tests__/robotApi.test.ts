@@ -118,4 +118,109 @@ describe('robotService', () => {
     expect(res[0].id).toBe('o1');
     expect(get).toHaveBeenCalledWith('/v1/orders/pending');
   });
+
+  it('[N] startServiceSequence posts 2-tray sequence payload and returns created tasks', async () => {
+    post.mockResolvedValueOnce({
+      data: {
+        success: true,
+        message: 'Dispatched',
+        robotId: 'r1',
+        robotName: 'VORA-01',
+        totalStops: 2,
+        createdTasks: [{ taskId: 't1' }, { taskId: 't2' }],
+      },
+    });
+    const req = {
+      robotId: 'r1',
+      stops: [
+        { cargoLevel: 1, tableNo: 'Bàn 1', stationId: 'st-1' },
+        { cargoLevel: 2, tableNo: 'Bàn 2', stationId: 'st-2' },
+      ],
+    } as never;
+
+    const res = await robotService.startServiceSequence(req);
+
+    expect(post).toHaveBeenCalledWith('/v1/tasks/sequence/start', req);
+    expect(res.success).toBe(true);
+    expect(res.totalStops).toBe(2);
+  });
+
+  it('[A] startServiceSequence returns structured failure when backend rejects (e.g. SoC < 20%)', async () => {
+    post.mockRejectedValueOnce({
+      response: { status: 400, data: { message: 'Low battery (< 20%)' } },
+    });
+
+    const res = await robotService.startServiceSequence({ robotId: 'r1', stops: [] } as never);
+
+    expect(res.success).toBe(false);
+    expect(res.message).toBe('Low battery (< 20%)');
+    expect(res.createdTasks).toEqual([]);
+  });
+
+  it('[N] confirmDone posts MQTT confirm-done payload and returns fallback error on rejection', async () => {
+    post.mockResolvedValueOnce({ data: { success: true, code: 'OK', message: 'Confirmed' } });
+    const ok = await robotService.confirmDone({
+      taskId: 't-10',
+      robotId: 'r1',
+      missionId: 'm1',
+      deliveryId: 'd1',
+      tableId: 'tb1',
+      arrivalToken: 'tok-1',
+    });
+    expect(post).toHaveBeenCalledWith('/v1/tasks/t-10/confirm-done', {
+      robotId: 'r1',
+      missionId: 'm1',
+      deliveryId: 'd1',
+      tableId: 'tb1',
+      arrivalToken: 'tok-1',
+    });
+    expect(ok.success).toBe(true);
+
+    post.mockRejectedValueOnce({ response: { data: { code: 'AMR_OFFLINE', message: 'Offline' } } });
+    const fail = await robotService.confirmDone({ taskId: 't-10', robotId: 'r1' } as never);
+    expect(fail).toEqual({ success: false, code: 'AMR_OFFLINE', message: 'Offline' });
+  });
+
+  it('[N] getMaintenanceStatus and setMaintenanceMode handle valid PIN and propagate lock error', async () => {
+    get.mockResolvedValueOnce({ data: { isLocked: true, lockedBy: 'Tech 01' } });
+    const status = await robotService.getMaintenanceStatus('r1');
+    expect(get).toHaveBeenCalledWith('/v1/robots/r1/maintenance-status');
+    expect(status?.isLocked).toBe(true);
+
+    get.mockRejectedValueOnce(new Error('offline'));
+    expect(await robotService.getMaintenanceStatus('r1')).toBeNull();
+
+    post.mockResolvedValueOnce({ data: { success: true, isMaintenanceMode: true } });
+    const enabled = await robotService.setMaintenanceMode('r1', '123456', true, '  Kiểm tra LiDAR  ');
+    expect(post).toHaveBeenCalledWith('/v1/robots/r1/maintenance-mode', {
+      technicianPin: '123456',
+      enable: true,
+      reason: 'Kiểm tra LiDAR',
+      forceOverride: false,
+    });
+    expect(enabled.success).toBe(true);
+
+    post.mockRejectedValueOnce({
+      response: {
+        status: 403,
+        data: { message: 'PIN sai 3 lần, khóa 15 phút', errorCode: 'PIN_LOCKED', lockInfo: { lockedUntil: '10:15' } },
+      },
+    });
+    await expect(robotService.setMaintenanceMode('r1', '000000', true)).rejects.toMatchObject({
+      message: 'PIN sai 3 lần, khóa 15 phút',
+      errorCode: 'PIN_LOCKED',
+      lockInfo: { lockedUntil: '10:15' },
+    });
+  });
+
+  it('[N] getOperationalConfig and updateOperationalConfig call operational-config endpoints', async () => {
+    const cfg = { batteryCriticalThresholdPercent: 20, maxSpeedMetersPerSecond: 0.8, estopTimeoutSeconds: 5 };
+    get.mockResolvedValueOnce({ data: cfg });
+    expect(await robotService.getOperationalConfig()).toEqual(cfg);
+    expect(get).toHaveBeenCalledWith('/v1/robots/operational-config');
+
+    put.mockResolvedValueOnce({ data: cfg });
+    expect(await robotService.updateOperationalConfig(cfg as never)).toEqual(cfg);
+    expect(put).toHaveBeenCalledWith('/v1/robots/operational-config', cfg);
+  });
 });

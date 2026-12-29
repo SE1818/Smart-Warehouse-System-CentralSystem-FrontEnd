@@ -66,26 +66,32 @@ describe('ResetPasswordPage', () => {
     expect(await screen.findByText('Passwords do not match.')).toBeDefined();
   });
 
-  it('shows error when password < 8 chars', async () => {
+  it('[B] shows error when password is 7 chars (just below 8-char lower boundary)', async () => {
     renderResetPassword(['/reset-password?token=valid-token&email=test@example.com']);
     await waitFor(() => expect(screen.getAllByPlaceholderText('••••••••').length).toBe(2));
     const [pw1, pw2] = screen.getAllByPlaceholderText('••••••••');
-    fireEvent.change(pw1, { target: { value: 'short' } });
-    fireEvent.change(pw2, { target: { value: 'short' } });
+    fireEvent.change(pw1, { target: { value: '1234567' } });
+    fireEvent.change(pw2, { target: { value: '1234567' } });
     const form = (pw2 as HTMLElement).closest('form')!;
     fireEvent.submit(form);
-    expect(await screen.findByText('Password must be at least 8 characters.')).toBeDefined();
+    expect(await screen.findByText('Password must be at least 8 characters.')).toBeInTheDocument();
+    expect(authService.resetPassword).not.toHaveBeenCalled();
   });
 
-  it('success calls resetPassword with correct data', async () => {
+  it('[B] accepts exact 8-char password boundary and calls resetPassword with expected payload', async () => {
     vi.mocked(authService.resetPassword).mockResolvedValueOnce({ message: 'success' });
     renderResetPassword(['/reset-password?token=valid-token&email=test@example.com']);
     await waitFor(() => expect(screen.getAllByPlaceholderText('••••••••').length).toBe(2));
     const [pw1, pw2] = screen.getAllByPlaceholderText('••••••••');
-    fireEvent.change(pw1, { target: { value: 'password123' } });
-    fireEvent.change(pw2, { target: { value: 'password123' } });
+    fireEvent.change(pw1, { target: { value: '12345678' } });
+    fireEvent.change(pw2, { target: { value: '12345678' } });
     const form = (pw2 as HTMLElement).closest('form')!;
     fireEvent.submit(form);
     expect(await screen.findByText((content) => content.includes('Password reset successfully'))).toBeInTheDocument();
+    expect(authService.resetPassword).toHaveBeenCalledWith({
+      email: 'test@example.com',
+      token: 'valid-token',
+      newPassword: '12345678',
+    });
   });
 });

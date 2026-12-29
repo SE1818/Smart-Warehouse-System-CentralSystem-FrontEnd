@@ -1,116 +1,153 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import { BrowserRouter } from 'react-router-dom';
-import { ProtectedRoute } from '../ProtectedRoute';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 
-const renderWithRouter = (ui: React.ReactElement) => {
-  return render(<BrowserRouter>{ui}</BrowserRouter>);
+vi.mock('@/infrastructure', () => ({
+  robotService: {
+    getEdgeNodeInfo: vi.fn().mockResolvedValue({ isEdgeNode: false }),
+  },
+}));
+
+import { robotService } from '@/infrastructure';
+import { ProtectedRoute, isSuperAdminUser } from '../ProtectedRoute';
+
+function LoginCapture() {
+  const loc = useLocation();
+  const reason = (loc.state as { accessDeniedReason?: string } | null)?.accessDeniedReason;
+  return (
+    <div data-testid="login-route">
+      Login Route{reason ? ` | ${reason}` : ''}
+    </div>
+  );
+}
+
+const renderProtected = (allowedRoles?: string[], children: React.ReactNode = <div data-testid="protected-content">Protected Content</div>) => {
+  return render(
+    <MemoryRouter initialEntries={['/protected']}>
+      <Routes>
+        <Route
+          path="/protected"
+          element={<ProtectedRoute allowedRoles={allowedRoles}>{children}</ProtectedRoute>}
+        />
+        <Route path="/login" element={<LoginCapture />} />
+        <Route path="/unauthorized" element={<div data-testid="unauthorized-route">Unauthorized Route</div>} />
+      </Routes>
+    </MemoryRouter>
+  );
 };
 
 describe('ProtectedRoute', () => {
   beforeEach(() => {
     localStorage.clear();
+    vi.clearAllMocks();
+    vi.mocked(robotService.getEdgeNodeInfo).mockResolvedValue({ isEdgeNode: false });
   });
 
-  it('should render children when authenticated', () => {
-    const user = { id: '1', role: 'admin', name: 'Test User', email: 'test@test.com' };
+  it('[N] renders children when authenticated', () => {
     localStorage.setItem('authToken', 'valid-token');
-    localStorage.setItem('user', JSON.stringify(user));
+    localStorage.setItem('user', JSON.stringify({ id: '1', role: 'Admin', name: 'Test User' }));
 
-    renderWithRouter(
-      <ProtectedRoute>
-        <div data-testid="protected-content">Protected Content</div>
-      </ProtectedRoute>
-    );
-
+    renderProtected();
     expect(screen.getByTestId('protected-content')).toBeInTheDocument();
   });
 
-  it('should redirect to login when no token', () => {
-    // Set user but no token - should redirect to login regardless
-    localStorage.setItem('user', JSON.stringify({ id: '1', role: 'admin' }));
+  it('[A] redirects to /login when authToken and refreshToken are both missing', () => {
+    localStorage.setItem('user', JSON.stringify({ id: '1', role: 'Admin' }));
 
-    renderWithRouter(
-      <ProtectedRoute>
-        <div>Secret Content</div>
-      </ProtectedRoute>
-    );
-
-    // ProtectedRoute renders Navigate, not a nav element
-    // The Navigate component changes the location - we check children are not rendered
-    expect(screen.queryByText('Secret Content')).not.toBeInTheDocument();
+    renderProtected();
+    expect(screen.getByTestId('login-route')).toBeInTheDocument();
+    expect(screen.queryByTestId('protected-content')).not.toBeInTheDocument();
   });
 
-  it('should redirect to login when no user data even with token', () => {
+  it('[A] redirects to /login when user data is missing even with token', () => {
     localStorage.setItem('authToken', 'valid-token');
-    // No user in localStorage
 
-    renderWithRouter(
-      <ProtectedRoute>
-        <div>Secret Content</div>
-      </ProtectedRoute>
-    );
-
-    expect(screen.queryByText('Secret Content')).not.toBeInTheDocument();
+    renderProtected();
+    expect(screen.getByTestId('login-route')).toBeInTheDocument();
+    expect(screen.queryByTestId('protected-content')).not.toBeInTheDocument();
   });
 
-  it('should redirect to unauthorized when role is not allowed', () => {
-    const user = { id: '1', role: 'user', name: 'Test', email: 'test@test.com' };
+  it('[A] redirects to /unauthorized when user role is not allowed', () => {
     localStorage.setItem('authToken', 'valid-token');
-    localStorage.setItem('user', JSON.stringify(user));
+    localStorage.setItem('user', JSON.stringify({ id: '1', role: 'user', name: 'Guest' }));
 
-    renderWithRouter(
-      <ProtectedRoute allowedRoles={['Admin']}>
-        <div>Admin Area</div>
-      </ProtectedRoute>
-    );
-
-    expect(screen.queryByText('Admin Area')).not.toBeInTheDocument();
+    renderProtected(['Admin']);
+    expect(screen.getByTestId('unauthorized-route')).toBeInTheDocument();
+    expect(screen.queryByTestId('protected-content')).not.toBeInTheDocument();
   });
 
-  it('should allow access for matching role', () => {
-    const user = { id: '1', role: 'Admin', name: 'Admin', email: 'admin@test.com' };
+  it('[N] allows access for matching role and Vietnamese diacritic staff/technical roles', () => {
     localStorage.setItem('authToken', 'valid-token');
-    localStorage.setItem('user', JSON.stringify(user));
+    localStorage.setItem('user', JSON.stringify({ id: '1', role: 'Phục Vụ Bàn' }));
 
-    renderWithRouter(
-      <ProtectedRoute allowedRoles={['Admin']}>
-        <div data-testid="admin-content">Admin Panel</div>
-      </ProtectedRoute>
-    );
+    const { unmount } = renderProtected(['staff']);
+    expect(screen.getByTestId('protected-content')).toBeInTheDocument();
+    unmount();
 
-    expect(screen.getByTestId('admin-content')).toBeInTheDocument();
+    localStorage.setItem('user', JSON.stringify({ id: '2', role: 'Kỹ Thuật Viên' }));
+    renderProtected(['technical']);
+    expect(screen.getByTestId('protected-content')).toBeInTheDocument();
   });
 
-  it('should allow access when allowedRoles is not specified', () => {
-    const user = { id: '1', role: 'user', name: 'Test', email: 'test@test.com' };
+  it('[B] allows access when allowedRoles is omitted', () => {
     localStorage.setItem('authToken', 'valid-token');
-    localStorage.setItem('user', JSON.stringify(user));
+    localStorage.setItem('user', JSON.stringify({ id: '1', role: 'user' }));
 
-    renderWithRouter(
-      <ProtectedRoute>
-        <div data-testid="content">Any authenticated user</div>
-      </ProtectedRoute>
-    );
-
-    expect(screen.getByTestId('content')).toBeInTheDocument();
+    renderProtected(undefined);
+    expect(screen.getByTestId('protected-content')).toBeInTheDocument();
   });
 
-  it('should redirect when user data is corrupted', () => {
+  it('[A] clears corrupted user JSON and redirects cleanly to /login without crashing', () => {
     localStorage.setItem('authToken', 'valid-token');
     localStorage.setItem('user', 'invalid-json');
 
-    // Component reads from localStorage on render, JSON.parse will throw
-    // This should not crash, and children should not be rendered
-    expect(() => {
-      renderWithRouter(
-        <ProtectedRoute>
-          <div>Should not render</div>
-        </ProtectedRoute>
-      );
-    }).toThrow(); // JSON.parse throws synchronously during render
+    renderProtected();
 
-    // After the error, the children should not be in the document
-    expect(screen.queryByText('Should not render')).not.toBeInTheDocument();
+    expect(screen.getByTestId('login-route')).toBeInTheDocument();
+    expect(localStorage.getItem('authToken')).toBeNull();
+    expect(localStorage.getItem('user')).toBeNull();
+  });
+
+  it('[A] redirects to /unauthorized when tenant is suspended or terminated', () => {
+    localStorage.setItem('authToken', 'valid-token');
+    localStorage.setItem('user', JSON.stringify({ id: '1', role: 'Staff', isSuspended: true }));
+
+    const { unmount } = renderProtected(['staff']);
+    expect(screen.getByTestId('unauthorized-route')).toBeInTheDocument();
+    unmount();
+
+    localStorage.setItem('user', JSON.stringify({ id: '1', role: 'Staff', tenantStatus: 'Terminated' }));
+    renderProtected(['staff']);
+    expect(screen.getByTestId('unauthorized-route')).toBeInTheDocument();
+  });
+
+  it('[N] grants SuperAdmin universal access to restricted routes and handles null in isSuperAdminUser', () => {
+    expect(isSuperAdminUser(null)).toBe(false);
+    expect(isSuperAdminUser({ isSuperAdmin: true })).toBe(true);
+    expect(isSuperAdminUser({ role: 'super_admin' })).toBe(true);
+
+    localStorage.setItem('authToken', 'valid-token');
+    localStorage.setItem('user', JSON.stringify({ id: '0', role: 'SuperAdmin' }));
+
+    renderProtected(['staff']);
+    expect(screen.getByTestId('protected-content')).toBeInTheDocument();
+  });
+
+  it('[A] clears session and redirects to /login with reason when Edge Node tenant mismatches (BR-01)', async () => {
+    vi.mocked(robotService.getEdgeNodeInfo).mockResolvedValueOnce({
+      isEdgeNode: true,
+      subdomain: 'goldenbbq',
+      restaurantName: 'Golden BBQ',
+    });
+    localStorage.setItem('authToken', 'valid-token');
+    localStorage.setItem('user', JSON.stringify({ id: '5', role: 'Staff', subdomain: 'otherstore' }));
+
+    renderProtected(['staff']);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('login-route')).toHaveTextContent("Golden BBQ");
+    });
+    expect(localStorage.getItem('authToken')).toBeNull();
+    expect(localStorage.getItem('user')).toBeNull();
   });
 });

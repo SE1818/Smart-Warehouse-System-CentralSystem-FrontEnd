@@ -180,6 +180,29 @@ describe('RegisterPage', () => {
     });
   });
 
+  it('[B] accepts exact lower boundary lengths (3-char username and 8-char strong password)', async () => {
+    const user = userEvent.setup();
+    mockRegister.mockResolvedValue({
+      accessToken: 'test-token',
+      refreshToken: 'rt',
+      accessTokenExpiresIn: '3600',
+      role: 'User',
+    });
+
+    renderRegister();
+    await user.type(screen.getByPlaceholderText('Nguyen Van A'), 'abc');
+    await user.type(screen.getByPlaceholderText('ten@vora.vn'), 'min@email.com');
+    await user.type(firstPassword(), 'Ab1!mnpq');
+    await user.type(secondPassword(), 'Ab1!mnpq');
+    await user.click(screen.getByText('Đăng ký'));
+
+    expect(mockRegister).toHaveBeenCalledWith({
+      username: 'abc',
+      email: 'min@email.com',
+      password: 'Ab1!mnpq',
+    });
+  });
+
   it('shows API error message on failed registration', async () => {
     const user = userEvent.setup();
     mockRegister.mockRejectedValue({

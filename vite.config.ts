@@ -85,6 +85,14 @@ export default defineConfig(({ mode }) => {
         provider: 'v8',
         reporter: ['text', 'json', 'html', 'lcov'],
         reportsDirectory: './coverage',
+        include: ['src/**/*.{ts,tsx}'],
+        exclude: [
+          'src/**/*.test.{ts,tsx}',
+          'src/**/*.spec.{ts,tsx}',
+          'src/**/__tests__/**',
+          'src/**/*.d.ts',
+          'test/**',
+        ],
       },
     },
   }

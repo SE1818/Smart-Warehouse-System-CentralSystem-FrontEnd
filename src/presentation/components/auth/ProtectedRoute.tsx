@@ -23,9 +23,16 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
 
   let user: Record<string, any> | null = null;
   if ((token || refreshToken) && userStr) {
-    const parsed = JSON.parse(userStr);
-    if (parsed && typeof parsed === 'object') {
-      user = parsed;
+    try {
+      const parsed = JSON.parse(userStr);
+      if (parsed && typeof parsed === 'object') {
+        user = parsed;
+      }
+    } catch {
+      localStorage.removeItem('authToken');
+      localStorage.removeItem('refreshToken');
+      localStorage.removeItem('user');
+      user = null;
     }
   }
 
@@ -54,12 +61,12 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
     };
   }, [user]);
 
-  if (!user) {
-    return <Navigate to="/login" replace />;
-  }
-
   if (edgeAccessDenied) {
     return <Navigate to="/login" replace state={{ accessDeniedReason: edgeAccessDenied }} />;
+  }
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
   }
 
   // Block access if restaurant/tenant is suspended

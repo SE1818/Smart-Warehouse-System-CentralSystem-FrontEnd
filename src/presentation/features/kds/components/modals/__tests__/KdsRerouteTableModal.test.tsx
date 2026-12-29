@@ -131,4 +131,73 @@ describe('KdsRerouteTableModal', () => {
     await user.click(screen.getByRole('button', { name: 'Hủy' }));
     expect(setIsRerouteModalOpen).toHaveBeenCalledWith(false);
   });
+
+  it('[N] switches between Tray 1 and Tray 2 during active 2-leg delivery and disables completed leg', async () => {
+    const user = userEvent.setup();
+    const setRerouteLegIndex = vi.fn();
+    const setRerouteNewTable = vi.fn();
+    const ctrl = createMockKdsController({
+      isRerouteModalOpen: true,
+      currentWorkflowStep: 2,
+      rerouteLegIndex: 1,
+      setRerouteLegIndex,
+      setRerouteNewTable,
+      activeSequence: createMockActiveSequence({
+        legs: [
+          { cargoLevel: 1, tableNo: 'Bàn 1', orderId: 'ORD-1', status: 'completed', taskId: 't1' },
+          { cargoLevel: 2, tableNo: 'Bàn 2', orderId: 'ORD-2', status: 'delivering', taskId: 't2' },
+        ],
+      }),
+    });
+
+    render(<KdsRerouteTableModal ctrl={ctrl} />);
+
+    const tray1Btn = screen.getByRole('button', { name: /Khay 1 \(Tầng 1\)/i });
+    const tray2Btn = screen.getByRole('button', { name: /Khay 2 \(Tầng 2\)/i });
+    expect(tray1Btn).toBeDisabled();
+    expect(tray2Btn).toBeEnabled();
+
+    await user.click(tray2Btn);
+    expect(setRerouteLegIndex).toHaveBeenCalledWith(1);
+    expect(setRerouteNewTable).toHaveBeenCalledWith('Bàn 5');
+  });
+
+  it('[N] allows switching Tray 1 and Tray 2 at kitchen prep stage when activeSequence is null', async () => {
+    const user = userEvent.setup();
+    const setRerouteLegIndex = vi.fn();
+    const setRerouteNewTable = vi.fn();
+    const ctrl = createMockKdsController({
+      isRerouteModalOpen: true,
+      activeSequence: null,
+      tray1Table: 'Bàn 1',
+      tray2Table: 'Bàn 2',
+      rerouteLegIndex: 0,
+      setRerouteLegIndex,
+      setRerouteNewTable,
+    });
+
+    render(<KdsRerouteTableModal ctrl={ctrl} />);
+
+    expect(screen.getByText('Tại Bếp (Soạn Khay)')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Khay 2 \(Tầng Trên\)/i }));
+    expect(setRerouteLegIndex).toHaveBeenCalledWith(1);
+    expect(setRerouteNewTable).toHaveBeenCalledWith('Bàn 5');
+
+    await user.click(screen.getByRole('button', { name: /Khay 1 \(Tầng Dưới\)/i }));
+    expect(setRerouteLegIndex).toHaveBeenCalledWith(0);
+  });
+
+  it('[N] displays Step 4 returning-to-kitchen guidance when currentWorkflowStep is 4', () => {
+    const ctrl = createMockKdsController({
+      isRerouteModalOpen: true,
+      isRobotInTransit: false,
+      liveRobotStatus: 'returning',
+      currentWorkflowStep: 4,
+    });
+
+    render(<KdsRerouteTableModal ctrl={ctrl} />);
+
+    expect(screen.getByText('Bước 4/4: Về Bếp')).toBeInTheDocument();
+    expect(screen.getByText(/Robot đang trên đường quay về Bếp/i)).toBeInTheDocument();
+  });
 });

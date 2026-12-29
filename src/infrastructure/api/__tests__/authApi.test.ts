@@ -76,4 +76,23 @@ describe('authService', () => {
     expect(mockGet).toHaveBeenCalledWith('/auth/verify-email', { params: { token: 'token123' } });
     expect(res.message).toBe('Verified');
   });
+
+  it('[A] propagates 401 rejection on invalid login credentials', async () => {
+    const err401 = { response: { status: 401, data: { message: 'Invalid credentials' } } };
+    mockPost.mockRejectedValueOnce(err401);
+    await expect(authService.login({ email: 'bad@t.com', password: 'wrong' })).rejects.toEqual(err401);
+  });
+
+  it('[A] propagates 409 rejection on duplicate email registration', async () => {
+    const err409 = { response: { status: 409, data: { message: 'Email already exists' } } };
+    mockPost.mockRejectedValueOnce(err409);
+    await expect(
+      authService.register({ email: 'dup@t.com', password: 'Password1!', username: 'dup' })
+    ).rejects.toEqual(err409);
+  });
+
+  it('[A] propagates network error when getProfile fails', async () => {
+    mockGet.mockRejectedValueOnce(new Error('Network Error'));
+    await expect(authService.getProfile()).rejects.toThrow('Network Error');
+  });
 });

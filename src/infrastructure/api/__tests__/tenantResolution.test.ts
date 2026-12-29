@@ -84,4 +84,70 @@ describe('portalClient & tenantService resolution', () => {
     expect(resolved.tenantName).toBe('Lẩu Nướng Phố');
     expect(resolved.tenantSlug).toBe('lau-nuong-pho');
   });
+
+  it('[N] resolveEffectiveStoreId prioritizes explicit storeId, then user.storeId/tenantId, then fallback GUID', async () => {
+    const { resolveEffectiveStoreId } = await import('@/infrastructure/api/portal/portalClient');
+
+    expect(resolveEffectiveStoreId('store-explicit-1')).toBe('store-explicit-1');
+
+    localStorage.setItem('user', JSON.stringify({ storeId: 'store-from-user' }));
+    expect(resolveEffectiveStoreId('00000000-0000-0000-0000-000000000000')).toBe('store-from-user');
+
+    localStorage.setItem('user', JSON.stringify({ tenantId: 'tenant-from-user' }));
+    expect(resolveEffectiveStoreId(null)).toBe('tenant-from-user');
+
+    localStorage.setItem('user', 'corrupted-json');
+    expect(resolveEffectiveStoreId('')).toBe('11111111-1111-1111-1111-111111111111');
+  });
+
+  it('[A] extractErrorMessage parses string, message, errors map, title, and default fallback', async () => {
+    const { extractErrorMessage } = await import('@/infrastructure/api/portal/portalClient');
+
+    expect(extractErrorMessage({ response: { data: 'Plain error' } }, 'Fallback')).toBe('Plain error');
+    expect(extractErrorMessage({ response: { data: { message: 'Quota exceeded' } } }, 'Fallback')).toBe('Quota exceeded');
+    expect(extractErrorMessage({ response: { data: { errors: { slug: ['Already exists'] } } } }, 'Fallback')).toBe('slug: Already exists');
+    expect(extractErrorMessage({ response: { data: { title: 'Bad Request' } } }, 'Fallback')).toBe('Bad Request');
+    expect(extractErrorMessage({}, 'Fallback')).toBe('Fallback');
+  });
+
+  it('[N] mapRobotDtoToFleetAMR normalizes statuses and prioritizes float metricX/metricY over runtimeState/worldX', async () => {
+    const { mapRobotDtoToFleetAMR } = await import('@/infrastructure/api/portal/tenantApi');
+
+    const topMetric = mapRobotDtoToFleetAMR(
+      {
+        id: 'rb-1',
+        code: 'VORA-01',
+        status: 'EmergencyStopped',
+        metricX: 3.25,
+        metricY: 4.5,
+        yaw: 1.57,
+        batteryLevel: 88,
+        assignedTenantId: 'TN-1',
+      },
+      'vora-slug',
+      'VORA Bistro'
+    );
+    expect(topMetric).toMatchObject({
+      id: 'rb-1',
+      status: 'EmergencyStopped',
+      ownerTenantId: 'tn-1',
+      ownerTenantSlug: 'vora-slug',
+      tenantName: 'VORA Bistro',
+      worldX: 3.25,
+      worldY: 4.5,
+      yaw: 1.57,
+      battery: 88,
+    });
+
+    const rtMetric = mapRobotDtoToFleetAMR({
+      id: 'rb-2',
+      status: 'LowBatteryWaitingSwap',
+      runtimeState: { metricX: 1.2, metricY: 2.4, yaw: 0.5 },
+      battery: 15,
+    });
+    expect(rtMetric.status).toBe('SwappingBattery');
+    expect(rtMetric.worldX).toBe(1.2);
+    expect(rtMetric.worldY).toBe(2.4);
+    expect(rtMetric.targetTable).toContain('Trạm Thay Pin');
+  });
 });
