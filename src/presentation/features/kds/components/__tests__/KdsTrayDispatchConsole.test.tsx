@@ -23,7 +23,7 @@ describe('KdsTrayDispatchConsole', () => {
     expect(screen.getByText('Robot đảm nhận: AMR-01')).toBeInTheDocument();
 
     const dispatchBtn = screen.getByRole('button', {
-      name: /PHÁT LỆNH GIAO 2 CHẶNG BÀN \(Khay 1: Bàn 1 • Khay 2: Bàn 2\)/i,
+      name: /Gửi robot đến Bàn 1 & Bàn 2/i,
     });
     expect(dispatchBtn).toBeEnabled();
     await user.click(dispatchBtn);
@@ -61,7 +61,7 @@ describe('KdsTrayDispatchConsole', () => {
     });
     rerender(<KdsTrayDispatchConsole ctrl={ctrlNoTable} />);
     expect(
-      screen.getByRole('button', { name: /VUI LÒNG CHỌN BÀN CHO KHAY 1/i })
+      screen.getByRole('button', { name: /Chạm vào một bàn trên sơ đồ để gửi robot/i })
     ).toBeDisabled();
   });
 
@@ -128,7 +128,31 @@ describe('KdsTrayDispatchConsole', () => {
     render(<KdsTrayDispatchConsole ctrl={ctrl} />);
 
     expect(
-      screen.getByRole('button', { name: /ĐANG PHÁT LỆNH ĐIỀU PHỐI ROBOT/i })
+      screen.getByRole('button', { name: /Đang gửi lệnh cho robot/i })
     ).toBeDisabled();
+  });
+
+  it('[A] disables dispatch when selected table has no station or is currently being delivered', () => {
+    const ctrlNoStation = createMockKdsController({
+      isTray1Active: true,
+      tray1Table: 'Bàn 7',
+      isTray2Active: false,
+    });
+    const { rerender } = render(<KdsTrayDispatchConsole ctrl={ctrlNoStation} />);
+    expect(
+      screen.getByRole('button', { name: /Bàn này chưa có điểm dừng\. Gán trạm trước\./i })
+    ).toBeDisabled();
+
+    const ctrlDelivering = createMockKdsController({
+      isTray1Active: true,
+      tray1Table: 'Bàn 1',
+      isTray2Active: false,
+      activeDeliveryTableNames: ['Bàn 1'],
+    });
+    rerender(<KdsTrayDispatchConsole ctrl={ctrlDelivering} />);
+    expect(
+      screen.getByRole('button', { name: /Bàn đang có robot giao món/i })
+    ).toBeDisabled();
+    expect(screen.getByRole('option', { name: /Bàn 1.*Đang được giao/i })).toBeDisabled();
   });
 });

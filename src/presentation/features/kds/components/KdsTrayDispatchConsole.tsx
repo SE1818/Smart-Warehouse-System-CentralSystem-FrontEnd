@@ -1,5 +1,6 @@
 import React from "react";
 import { RotateCcw, Send, AlertTriangle, Plus, X } from "lucide-react";
+import { matchesTableIdentifier, normalizeTableCode } from "@/domain/services/tableDomainService";
 import type { StaffKdsController } from "@/application/kds/useStaffKdsController";
 
 export const KdsTrayDispatchConsole: React.FC<{ ctrl: StaffKdsController }> = ({
@@ -28,13 +29,36 @@ export const KdsTrayDispatchConsole: React.FC<{ ctrl: StaffKdsController }> = ({
     isDispatching,
     robots,
     tables,
+    activeSequence,
     highlightedPanel,
     dispatchRobotSectionRef,
     effectiveRobot,
+    activeDeliveryTableNames = [],
     handleSmartDispatch,
   } = ctrl;
 
   const readyTables = tables.filter((t) => Boolean(t.stationId || t.stationName));
+  const isTableInDelivery = (tableName: string): boolean => {
+    if (!tableName) return false;
+    const norm = normalizeTableCode(tableName);
+    return activeDeliveryTableNames.some(
+      (n) => normalizeTableCode(n) === norm,
+    );
+  };
+  const isTableMissingStation = (tableName: string): boolean => {
+    if (!tableName) return false;
+    const matched = tables.find((t) => matchesTableIdentifier(t, tableName));
+    return Boolean(matched && !matched.stationId && !matched.stationName);
+  };
+  const tray1MissingStation = isTray1Active && isTableMissingStation(tray1Table);
+  const tray2MissingStation = isTray2Active && isTableMissingStation(tray2Table);
+  const hasUnassignedStation = tray1MissingStation || tray2MissingStation;
+  const tray1InDelivery = isTray1Active && isTableInDelivery(tray1Table);
+  const tray2InDelivery = isTray2Active && isTableInDelivery(tray2Table);
+  const hasDeliveringTable = tray1InDelivery || tray2InDelivery;
+  const isEffectiveRobotBusy = Boolean(
+    effectiveRobot && effectiveRobot.status && effectiveRobot.status !== "Idle",
+  );
   const selectedStopsCount =
     (isTray1Active && tray1Table ? 1 : 0) +
     (isTray2Active && tray2Table ? 1 : 0);
@@ -54,8 +78,8 @@ export const KdsTrayDispatchConsole: React.FC<{ ctrl: StaffKdsController }> = ({
     <>
       {/* Card 4: Tray Dispatch Console */}
       <div className="bg-white rounded-[10px] border border-slate-200 p-3.5 space-y-2.5">
-        <h3 className="text-[13px] font-semibold text-slate-900">
-          Điều phối theo khay
+        <h3 className="text-sm font-bold text-slate-900">
+          Chọn bàn cho từng khay
         </h3>
 
         {/* Tray 1 */}
@@ -78,13 +102,13 @@ export const KdsTrayDispatchConsole: React.FC<{ ctrl: StaffKdsController }> = ({
                 1
               </span>
               <span
-                className={`text-xs truncate ${
+                className={`text-[13px] truncate ${
                   isTray1Active
                     ? "font-semibold text-slate-900"
                     : "font-medium text-slate-600"
                 }`}
               >
-                Khay 1 · Tầng dưới
+                Khay 1 · Khay dưới
               </span>
               {isTray1Active && isTray2Active && tray1Table !== tray2Table && (
                 <span className="text-[10px] font-mono font-medium text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded shrink-0">
@@ -149,11 +173,15 @@ export const KdsTrayDispatchConsole: React.FC<{ ctrl: StaffKdsController }> = ({
                     className="flex-1 min-w-0 h-[34px] px-2.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-900 font-mono focus:ring-1 focus:ring-[#0062FF] focus:border-[#0062FF] focus:outline-none cursor-pointer"
                   >
                     <option value="">-- Chọn 1 bàn cho Khay 1 --</option>
-                    {readyTables.map((t) => (
-                      <option key={t.id} value={t.name}>
-                        {t.name} {t.zone ? `· ${t.zone}` : ""} · {t.stationName || t.stationId}
-                      </option>
-                    ))}
+                    {readyTables.map((t) => {
+                      const delivering = isTableInDelivery(t.name);
+                      return (
+                        <option key={t.id} value={t.name} disabled={delivering}>
+                          {t.name} {t.zone ? `· ${t.zone}` : ""} · {t.stationName || t.stationId}
+                          {delivering ? " · Đang được giao" : ""}
+                        </option>
+                      );
+                    })}
                     {readyTables.length === 0 && (
                       <option value="" disabled>
                         -- Chưa có bàn nào được gán trạm --
@@ -235,13 +263,13 @@ export const KdsTrayDispatchConsole: React.FC<{ ctrl: StaffKdsController }> = ({
                 2
               </span>
               <span
-                className={`text-xs truncate ${
+                className={`text-[13px] truncate ${
                   isTray2Active
                     ? "font-semibold text-slate-900"
                     : "font-medium text-slate-600"
                 }`}
               >
-                Khay 2 · Tầng trên
+                {isTray2Active ? "Khay 2 · Khay trên" : "Khay 2 · Không dùng"}
               </span>
               {isTray2Active && isTray1Active && tray1Table !== tray2Table && (
                 <span className="text-[10px] font-mono font-medium text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded shrink-0">
@@ -306,11 +334,15 @@ export const KdsTrayDispatchConsole: React.FC<{ ctrl: StaffKdsController }> = ({
                     className="flex-1 min-w-0 h-[34px] px-2.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-900 font-mono focus:ring-1 focus:ring-[#0062FF] focus:border-[#0062FF] focus:outline-none cursor-pointer"
                   >
                     <option value="">-- Chọn 1 bàn cho Khay 2 --</option>
-                    {readyTables.map((t) => (
-                      <option key={t.id} value={t.name}>
-                        {t.name} {t.zone ? `· ${t.zone}` : ""} · {t.stationName || t.stationId}
-                      </option>
-                    ))}
+                    {readyTables.map((t) => {
+                      const delivering = isTableInDelivery(t.name);
+                      return (
+                        <option key={t.id} value={t.name} disabled={delivering}>
+                          {t.name} {t.zone ? `· ${t.zone}` : ""} · {t.stationName || t.stationId}
+                          {delivering ? " · Đang được giao" : ""}
+                        </option>
+                      );
+                    })}
                     {readyTables.length === 0 && (
                       <option value="" disabled>
                         -- Chưa có bàn nào được gán trạm --
@@ -389,8 +421,8 @@ export const KdsTrayDispatchConsole: React.FC<{ ctrl: StaffKdsController }> = ({
         }`}
       >
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-[13px] font-semibold text-slate-900 truncate">
-            Chọn robot giao món
+          <h3 className="text-sm font-bold text-slate-900 truncate">
+            Robot giao món
           </h3>
           <div className="flex items-center bg-slate-100 p-0.5 rounded-lg text-[11px] shrink-0">
             <button
@@ -422,14 +454,14 @@ export const KdsTrayDispatchConsole: React.FC<{ ctrl: StaffKdsController }> = ({
           effectiveRobot ? (
             <div className="px-3 py-2.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <div className="font-mono font-bold text-xs text-slate-900 truncate">
-                  {effectiveRobot.code}
-                  {effectiveRobot.name && effectiveRobot.name !== effectiveRobot.code
-                    ? ` (${effectiveRobot.name})`
-                    : ""}
+                <div className="font-mono font-bold text-[13px] text-slate-900 truncate">
+                  Tự động ({effectiveRobot.code})
                 </div>
-                <div className="text-[11px] text-slate-500 truncate mt-0.5">
-                  {effectiveRobot.currentZone} · Sẵn sàng
+                <div className="text-xs text-slate-500 truncate mt-0.5">
+                  {effectiveRobot.currentZone} ·{" "}
+                  {effectiveRobot.status === "Idle" || !effectiveRobot.status
+                    ? "Sẵn sàng"
+                    : "Đang bận"}
                 </div>
               </div>
               <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium text-emerald-700 shrink-0 whitespace-nowrap">
@@ -458,18 +490,25 @@ export const KdsTrayDispatchConsole: React.FC<{ ctrl: StaffKdsController }> = ({
               <div className="grid grid-cols-2 gap-2">
                 {robots.map((r) => {
                   const isSelected = manualSelectedRobot === r.code;
-                  const isBusy = r.status !== "Idle";
+                  const isRunningActiveSeq = Boolean(
+                    activeSequence &&
+                      activeSequence.status === "in_progress" &&
+                      activeDeliveryTableNames.length > 0 &&
+                      (r.code === activeSequence.robotCode || r.id === activeSequence.robotId),
+                  );
+                  const isBusy = r.status !== "Idle" || isRunningActiveSeq;
                   return (
                     <button
                       key={r.code}
                       type="button"
+                      disabled={isBusy}
                       onClick={() => setManualSelectedRobot(r.code)}
-                      className={`p-2 rounded-lg border text-left text-xs transition-colors cursor-pointer ${
-                        isSelected
-                          ? "border-[#0062FF] bg-[#F5F9FF] text-slate-900 font-semibold"
-                          : isBusy
-                            ? "border-slate-200 bg-slate-50 text-slate-400 opacity-70"
-                            : "border-slate-200 bg-white hover:border-slate-300 text-slate-700"
+                      className={`p-2 rounded-lg border text-left text-xs transition-colors ${
+                        isBusy
+                          ? "border-slate-200 bg-slate-50 text-slate-400 opacity-70 cursor-not-allowed"
+                          : isSelected
+                            ? "border-[#0062FF] bg-[#F5F9FF] text-slate-900 font-semibold cursor-pointer"
+                            : "border-slate-200 bg-white hover:border-slate-300 text-slate-700 cursor-pointer"
                       }`}
                     >
                       <div className="flex items-center justify-between">
@@ -477,7 +516,7 @@ export const KdsTrayDispatchConsole: React.FC<{ ctrl: StaffKdsController }> = ({
                         <span className="text-[11px] font-mono">{r.battery}%</span>
                       </div>
                       <span className="text-[11px] text-slate-500 block truncate mt-0.5">
-                        {r.status === "Idle" ? "Sẵn sàng" : "Bận"}
+                        {isBusy ? "Đang giao" : "Sẵn sàng"}
                       </span>
                     </button>
                   );
@@ -493,18 +532,24 @@ export const KdsTrayDispatchConsole: React.FC<{ ctrl: StaffKdsController }> = ({
           disabled={
             isDispatching ||
             !effectiveRobot ||
+            isEffectiveRobotBusy ||
             (!isTray1Active && !isTray2Active) ||
             (isTray1Active && !tray1Table) ||
-            (isTray2Active && !tray2Table)
+            (isTray2Active && !tray2Table) ||
+            hasUnassignedStation ||
+            hasDeliveringTable
           }
           onClick={handleSmartDispatch}
-          className={`w-full min-h-[38px] py-2 px-3 rounded-lg text-[13px] font-semibold flex items-center justify-center gap-2 transition-colors ${
+          className={`w-full min-h-[42px] py-2.5 px-3.5 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition-colors ${
             isDispatching
               ? "bg-[#0062FF]/70 text-white cursor-not-allowed"
               : !effectiveRobot ||
+                  isEffectiveRobotBusy ||
                   (!isTray1Active && !isTray2Active) ||
                   (isTray1Active && !tray1Table) ||
-                  (isTray2Active && !tray2Table)
+                  (isTray2Active && !tray2Table) ||
+                  hasUnassignedStation ||
+                  hasDeliveringTable
                 ? "bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed"
                 : "bg-[#0062FF] hover:bg-[#0052CC] text-white cursor-pointer"
           }`}
@@ -512,9 +557,9 @@ export const KdsTrayDispatchConsole: React.FC<{ ctrl: StaffKdsController }> = ({
           {isDispatching ? (
             <>
               <RotateCcw className="w-4 h-4 animate-spin text-white" />
-              <span>Đang phát lệnh điều phối robot...</span>
+              <span>Đang gửi lệnh cho robot...</span>
             </>
-          ) : !effectiveRobot ? (
+          ) : !effectiveRobot || isEffectiveRobotBusy ? (
             <>
               <AlertTriangle className="w-4 h-4 text-slate-400" />
               <span>Chưa có robot sẵn sàng</span>
@@ -522,28 +567,53 @@ export const KdsTrayDispatchConsole: React.FC<{ ctrl: StaffKdsController }> = ({
           ) : !isTray1Active && !isTray2Active ? (
             <span>Vui lòng bật ít nhất 1 khay để giao</span>
           ) : isTray1Active && !tray1Table ? (
-            <span>Vui lòng chọn bàn cho Khay 1</span>
+            <span>Chạm vào một bàn trên sơ đồ để gửi robot</span>
           ) : isTray2Active && !tray2Table ? (
             <span>Vui lòng chọn bàn cho Khay 2</span>
+          ) : hasUnassignedStation ? (
+            <>
+              <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
+              <span>Bàn này chưa có điểm dừng. Gán trạm trước.</span>
+            </>
+          ) : hasDeliveringTable ? (
+            <>
+              <AlertTriangle className="w-4 h-4 text-slate-400 shrink-0" />
+              <span>Bàn đang có robot giao món</span>
+            </>
           ) : (
             <>
-              <Send className="w-3.5 h-3.5 text-white shrink-0" />
+              <Send className="w-4 h-4 text-white shrink-0" />
               <span>
-                Phát lệnh giao {selectedStopsCount} chặng bàn (
+                Gửi robot đến{" "}
                 {[
-                  isTray1Active && tray1Table ? `Khay 1: ${tray1Table}` : null,
-                  isTray2Active && tray2Table ? `Khay 2: ${tray2Table}` : null,
+                  isTray1Active && tray1Table ? tray1Table : null,
+                  isTray2Active && tray2Table ? tray2Table : null,
                 ]
                   .filter(Boolean)
-                  .join(" • ")}
-                )
+                  .join(" & ")}
               </span>
             </>
           )}
         </button>
 
-        <div className="flex items-center justify-end text-[11px] text-slate-500 font-mono">
-          <span>Robot đảm nhận: {effectiveRobot?.code || "Chưa chọn"}</span>
+        <div className="flex items-center justify-between text-xs text-slate-500">
+          <span className="font-mono">
+            Robot đảm nhận: {effectiveRobot?.code || "Chưa chọn"}
+          </span>
+          {selectedStopsCount > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setTray1Table("");
+                setTray2Table("");
+                setTray1OrderId("");
+                setTray2OrderId("");
+              }}
+              className="text-xs font-medium text-slate-500 hover:text-slate-900 cursor-pointer"
+            >
+              Bỏ chọn bàn
+            </button>
+          )}
         </div>
       </div>
     </>

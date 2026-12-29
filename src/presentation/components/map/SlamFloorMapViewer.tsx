@@ -509,18 +509,47 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
     computeAutoFitTransform,
   ]);
 
+  // Clamp pan so markers / map never drift completely outside the viewport
+  const clampPanToCanvas = useCallback(
+    (rawPan: { x: number; y: number }, targetZoom: number) => {
+      if (mode !== 'simplified') return rawPan;
+      const totalScale = targetZoom * autoScale;
+      const contentW = (effectiveMetadata.width || 800) * totalScale;
+      const contentH = (effectiveMetadata.height || 600) * totalScale;
+      const marginX = Math.max(80, canvasDisplayWidth * 0.25);
+      const marginY = Math.max(60, canvasDisplayHeight * 0.25);
+      const minX = marginX - contentW;
+      const maxX = canvasDisplayWidth - marginX;
+      const minY = marginY - contentH;
+      const maxY = canvasDisplayHeight - marginY;
+      return {
+        x: Math.min(Math.max(rawPan.x, minX), maxX),
+        y: Math.min(Math.max(rawPan.y, minY), maxY),
+      };
+    },
+    [mode, autoScale, effectiveMetadata.width, effectiveMetadata.height, canvasDisplayWidth, canvasDisplayHeight],
+  );
+
   // Handle Zoom (anchored to canvas center so markers never jump off-screen)
+  const minAllowedZoom = useMemo(() => {
+    if (mode !== 'simplified') return 0.2;
+    const fitZoom = computeAutoFitTransform().zoom;
+    return Math.max(0.85, Number((fitZoom * 0.72).toFixed(2)));
+  }, [mode, computeAutoFitTransform]);
   const zoomAroundCenter = (factor: number) => {
     const { zoom: prevZoom, pan: prevPan } = viewTransformRef.current;
-    const nextZoom = Math.min(Math.max(prevZoom * factor, 0.2), 5.0);
+    const nextZoom = Math.min(Math.max(prevZoom * factor, minAllowedZoom), 5.0);
     if (nextZoom === prevZoom) return;
     const cx = canvasDisplayWidth / 2;
     const cy = canvasDisplayHeight / 2;
     const scaleRatio = nextZoom / prevZoom;
-    const nextPan = {
-      x: cx - (cx - prevPan.x) * scaleRatio,
-      y: cy - (cy - prevPan.y) * scaleRatio,
-    };
+    const nextPan = clampPanToCanvas(
+      {
+        x: cx - (cx - prevPan.x) * scaleRatio,
+        y: cy - (cy - prevPan.y) * scaleRatio,
+      },
+      nextZoom,
+    );
     viewTransformRef.current = { zoom: nextZoom, pan: nextPan };
     setZoom(nextZoom);
     setPan(nextPan);
@@ -555,7 +584,7 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
 
       const { zoom: prevZoom, pan: prevPan } = viewTransformRef.current;
       const factor = e.deltaY < 0 ? 1.15 : 0.87;
-      const nextZoom = Math.min(Math.max(prevZoom * factor, 0.2), 5.0);
+      const nextZoom = Math.min(Math.max(prevZoom * factor, minAllowedZoom), 5.0);
       if (nextZoom === prevZoom) return;
 
       let nextPan = prevPan;
@@ -565,10 +594,13 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
         const cursorX = e.clientX - rect.left;
         const cursorY = e.clientY - rect.top;
         const scaleRatio = nextZoom / prevZoom;
-        nextPan = {
-          x: cursorX - (cursorX - prevPan.x) * scaleRatio,
-          y: cursorY - (cursorY - prevPan.y) * scaleRatio,
-        };
+        nextPan = clampPanToCanvas(
+          {
+            x: cursorX - (cursorX - prevPan.x) * scaleRatio,
+            y: cursorY - (cursorY - prevPan.y) * scaleRatio,
+          },
+          nextZoom,
+        );
       }
 
       viewTransformRef.current = { zoom: nextZoom, pan: nextPan };
@@ -580,17 +612,22 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
     return () => {
       container.removeEventListener('wheel', handleNativeWheel);
     };
-  }, []);
+  }, [minAllowedZoom, clampPanToCanvas]);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
     if (isDragging) {
-      setPan({
-        x: e.clientX - dragStart.x,
-        y: e.clientY - dragStart.y,
-      });
+      const clamped = clampPanToCanvas(
+        {
+          x: e.clientX - dragStart.x,
+          y: e.clientY - dragStart.y,
+        },
+        viewTransformRef.current.zoom,
+      );
+      viewTransformRef.current = { zoom: viewTransformRef.current.zoom, pan: clamped };
+      setPan(clamped);
     }
 
     const rect = canvas.getBoundingClientRect();
@@ -1653,10 +1690,11 @@ export const SlamFloorMapViewer: React.FC<SlamFloorMapViewerProps> = ({
             <button
               type="button"
               onClick={handleResetView}
-              className="p-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200 transition-all cursor-pointer"
-              title="Căn giữa màn hình"
+              className="px-2 py-1 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-all cursor-pointer inline-flex items-center gap-1 text-[11px] font-semibold"
+              title="Thu phóng vừa khung bản đồ"
             >
-              <Maximize2 className="w-3.5 h-3.5" />
+              <Maximize2 className="w-3 h-3" />
+              <span>Vừa khung</span>
             </button>
           </div>
         </div>

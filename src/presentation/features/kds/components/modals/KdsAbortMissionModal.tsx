@@ -32,8 +32,12 @@ export const KdsAbortMissionModal: React.FC<{ ctrl: StaffKdsController }> = ({ c
               Bạn có chắc chắn muốn gửi lệnh khẩn cấp dừng robot{' '}
               <strong className="text-slate-900 font-extrabold">
                 {activeSequence.robotCode}
-              </strong>{' '}
-              ({activeSequence.robotName}), hủy nhiệm vụ giao món hiện tại và đưa xe về trạng thái sẵn sàng?
+              </strong>
+              {activeSequence.robotName &&
+              activeSequence.robotName !== activeSequence.robotCode
+                ? ` (${activeSequence.robotName})`
+                : ""}
+              , hủy nhiệm vụ giao món hiện tại và đưa xe về trạng thái sẵn sàng?
             </>
           ) : null
         }

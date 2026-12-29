@@ -14,7 +14,7 @@ describe('KdsActiveMissionMonitor', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('[N] displays moving status, disables confirm button, and allows deferring current stop (TC-WF03-13)', async () => {
+  it('[N] displays moving status text without disabled button and allows deferring current stop (TC-WF03-13)', async () => {
     const user = userEvent.setup();
     const handleDeferCurrentStop = vi.fn().mockResolvedValue(undefined);
     const ctrl = createMockKdsController({
@@ -25,17 +25,15 @@ describe('KdsActiveMissionMonitor', () => {
 
     render(<KdsActiveMissionMonitor ctrl={ctrl} />);
 
-    expect(screen.getByText('Lệnh Điều Phối Đang Thực Hiện')).toBeInTheDocument();
-    expect(screen.getByText('SEQ-2026-01')).toBeInTheDocument();
-    expect(screen.getByText('Đang giao: Chặng 1/2')).toBeInTheDocument();
-
-    const confirmBtn = screen.getByRole('button', {
-      name: /Robot đang di chuyển tới Bàn 1/i,
-    });
-    expect(confirmBtn).toBeDisabled();
+    expect(screen.getByText('Đang giao')).toBeInTheDocument();
+    expect(screen.getByText('Điểm giao 1/2')).toBeInTheDocument();
+    expect(screen.getByText(/Đang chờ robot đến/i)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Xác nhận đã lấy món/i })
+    ).not.toBeInTheDocument();
 
     const deferBtn = screen.getByRole('button', {
-      name: /Hoãn Khay 1 • Giao Khay 2 Trước \(Bàn 2\)/i,
+      name: /Giao khay 2 trước \(Bàn 2\)/i,
     });
     await user.click(deferBtn);
     expect(handleDeferCurrentStop).toHaveBeenCalledTimes(1);
@@ -52,9 +50,9 @@ describe('KdsActiveMissionMonitor', () => {
 
     render(<KdsActiveMissionMonitor ctrl={ctrl} />);
 
-    expect(screen.getByText('Chờ lấy món: Chặng 1/2')).toBeInTheDocument();
+    expect(screen.getByText('Điểm giao 1/2')).toBeInTheDocument();
     const confirmBtn = screen.getByRole('button', {
-      name: /Xác Nhận Đã Lấy Món • Đi Tiếp Tới Bàn 2/i,
+      name: /Xác nhận đã lấy món • Đi tiếp tới Bàn 2/i,
     });
     expect(confirmBtn).toBeEnabled();
     await user.click(confirmBtn);
@@ -71,26 +69,31 @@ describe('KdsActiveMissionMonitor', () => {
 
     expect(
       screen.getByRole('button', {
-        name: /Xác Nhận Đã Lấy Món • Cho Xe Quay Về Bếp/i,
+        name: /Xác nhận đã lấy món • Cho robot về bếp/i,
       })
     ).toBeEnabled();
-    expect(screen.queryByRole('button', { name: /Hoãn Khay/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Giao khay 2 trước/i })).not.toBeInTheDocument();
   });
 
   it('[B] disables confirmation and defer buttons while confirming or deferring is in progress', () => {
-    const ctrl = createMockKdsController({
+    const ctrlMoving = createMockKdsController({
       missionPhase: 'moving',
-      isConfirmingTable: true,
       isDeferringStop: true,
     });
 
-    render(<KdsActiveMissionMonitor ctrl={ctrl} />);
+    const { rerender } = render(<KdsActiveMissionMonitor ctrl={ctrlMoving} />);
 
     expect(
-      screen.getByRole('button', { name: /Đang ghi nhận hoàn tất/i })
+      screen.getByRole('button', { name: /Giao khay 2 trước/i })
     ).toBeDisabled();
+
+    const ctrlArrived = createMockKdsController({
+      missionPhase: 'arrived',
+      isConfirmingTable: true,
+    });
+    rerender(<KdsActiveMissionMonitor ctrl={ctrlArrived} />);
     expect(
-      screen.getByRole('button', { name: /Hoãn Khay 1/i })
+      screen.getByRole('button', { name: /Đang ghi nhận hoàn tất/i })
     ).toBeDisabled();
   });
 
@@ -107,14 +110,14 @@ describe('KdsActiveMissionMonitor', () => {
 
     render(<KdsActiveMissionMonitor ctrl={ctrl} />);
 
-    await user.click(screen.getByRole('button', { name: /Tiếp Tục Di Chuyển/i }));
+    await user.click(screen.getByRole('button', { name: /Đi tiếp/i }));
     expect(handleTogglePauseTask).toHaveBeenCalledTimes(1);
 
-    await user.click(screen.getByRole('button', { name: /Hủy Lệnh \/ Dừng Xe/i }));
+    await user.click(screen.getByRole('button', { name: /Hủy chuyến/i }));
     expect(handleOpenAbortModal).toHaveBeenCalledTimes(1);
   });
 
-  it('[N] displays completion state and resets sequence when clicking Tạo Lượt Mới', async () => {
+  it('[N] displays completion state and resets sequence when clicking Tạo chuyến mới', async () => {
     const user = userEvent.setup();
     const setMissionPhase = vi.fn();
     const setActiveSequence = vi.fn();
@@ -127,8 +130,8 @@ describe('KdsActiveMissionMonitor', () => {
 
     render(<KdsActiveMissionMonitor ctrl={ctrl} />);
 
-    expect(screen.getByText('Hoàn tất toàn chuỗi')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /Tạo Lượt Mới/i }));
+    expect(screen.getByText('Hoàn tất')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Tạo chuyến mới/i }));
     expect(setMissionPhase).toHaveBeenCalledWith('idle');
     expect(setActiveSequence).toHaveBeenCalledWith(null);
   });

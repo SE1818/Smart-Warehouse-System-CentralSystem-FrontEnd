@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import {
   LogOut,
   MapPin,
-  ArrowRightLeft,
   Cpu,
   Plus,
   FileSpreadsheet,
@@ -28,7 +27,6 @@ export const KdsSidebar: React.FC<{ ctrl: StaffKdsController }> = ({ ctrl }) => 
     pendingOrders,
     isRefreshingKds,
     tableStatusFilter,
-    handleOpenWorkflowRerouteModal,
     cleanKdsUserName,
     cleanKdsUserEmail,
     kdsUserInitials,
@@ -131,21 +129,6 @@ export const KdsSidebar: React.FC<{ ctrl: StaffKdsController }> = ({ ctrl }) => 
           >
             <MapPin className="w-4 h-4 text-slate-500 shrink-0" />
             {!collapsed && <span className="truncate">Gán trạm robot</span>}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              handleOpenWorkflowRerouteModal();
-              setIsMobileMenuOpen(false);
-            }}
-            className={`w-full flex items-center gap-2.5 px-2.5 h-9 rounded-lg text-xs font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer ${
-              collapsed ? "justify-center px-0" : ""
-            }`}
-            title="Đổi bàn giao món"
-          >
-            <ArrowRightLeft className="w-4 h-4 text-slate-500 shrink-0" />
-            {!collapsed && <span className="truncate">Đổi bàn giao món</span>}
           </button>
 
           <button

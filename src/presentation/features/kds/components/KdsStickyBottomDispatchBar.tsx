@@ -1,5 +1,6 @@
 import React from "react";
 import { RotateCcw, Send } from "lucide-react";
+import { matchesTableIdentifier, normalizeTableCode } from "@/domain/services/tableDomainService";
 import type { StaffKdsController } from "@/application/kds/useStaffKdsController";
 
 export const KdsStickyBottomDispatchBar: React.FC<{ ctrl: StaffKdsController }> = ({ ctrl }) => {
@@ -8,10 +9,29 @@ export const KdsStickyBottomDispatchBar: React.FC<{ ctrl: StaffKdsController }> 
     isTray2Active,
     tray1Table,
     tray2Table,
+    tables,
     effectiveRobot,
+    activeDeliveryTableNames = [],
     isDispatching,
     handleSmartDispatch,
   } = ctrl;
+
+  const hasInvalidTable = [
+    isTray1Active ? tray1Table : "",
+    isTray2Active ? tray2Table : "",
+  ]
+    .filter(Boolean)
+    .some((name) => {
+      const matched = tables.find((t) => matchesTableIdentifier(t, name));
+      const missingStation = Boolean(matched && !matched.stationId && !matched.stationName);
+      const inDelivery = activeDeliveryTableNames.some(
+        (n) => normalizeTableCode(n) === normalizeTableCode(name),
+      );
+      return missingStation || inDelivery;
+    });
+  const isRobotBusy = Boolean(
+    effectiveRobot && effectiveRobot.status && effectiveRobot.status !== "Idle",
+  );
 
   return (
     <>
@@ -49,18 +69,22 @@ export const KdsStickyBottomDispatchBar: React.FC<{ ctrl: StaffKdsController }> 
           disabled={
             isDispatching ||
             !effectiveRobot ||
+            isRobotBusy ||
             (!isTray1Active && !isTray2Active) ||
             (isTray1Active && !tray1Table) ||
-            (isTray2Active && !tray2Table)
+            (isTray2Active && !tray2Table) ||
+            hasInvalidTable
           }
           onClick={handleSmartDispatch}
           className={`px-5 py-3 rounded-xl font-black text-xs shadow-md transition-all active:scale-95 shrink-0 flex items-center gap-2 min-h-[46px] ${
             isDispatching
               ? "bg-blue-400 text-white cursor-not-allowed"
               : !effectiveRobot ||
+                  isRobotBusy ||
                   (!isTray1Active && !isTray2Active) ||
                   (isTray1Active && !tray1Table) ||
-                  (isTray2Active && !tray2Table)
+                  (isTray2Active && !tray2Table) ||
+                  hasInvalidTable
                 ? "bg-slate-200 text-slate-400 border border-slate-300 cursor-not-allowed"
                 : "bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-700 hover:to-cyan-600 text-white shadow-blue-500/25 cursor-pointer"
           }`}

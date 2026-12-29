@@ -953,11 +953,14 @@ export function useStaffKdsController() {
         }
         const fullTables = mapBackendTables(tableList);
         setTables(fullTables);
+        const selectableTables = fullTables.filter(
+          (t) => Boolean(t.stationId || t.stationName) && t.status !== "serving",
+        );
         if (fullTables.length > 0) {
-          setSelectedTableId(fullTables[0].id);
-          setTray1Table(fullTables[0].name);
+          setSelectedTableId((selectableTables[0] || fullTables[0]).id);
+          setTray1Table(selectableTables[0]?.name || "");
           setTray2Table(
-            fullTables.length > 1 ? fullTables[1].name : fullTables[0].name,
+            selectableTables.length > 1 ? selectableTables[1].name : "",
           );
         }
 
@@ -977,9 +980,18 @@ export function useStaffKdsController() {
           if (!tray1OrderId) {
             setTray1OrderId(first.orderNumber);
           }
-          if (first.tableNo && !tray1Table) {
-            setTray1Table(first.tableNo);
-            setSelectedTableId(first.tableNo.replace(/^Bàn\s*/i, ""));
+          if (first.tableNo && selectableTables.length === 0) {
+            const matchedOrderTable = fullTables.find((t) =>
+              matchesTableIdentifier(t, first.tableNo!),
+            );
+            if (
+              matchedOrderTable &&
+              (matchedOrderTable.stationId || matchedOrderTable.stationName) &&
+              matchedOrderTable.status !== "serving"
+            ) {
+              setTray1Table(matchedOrderTable.name);
+              setSelectedTableId(matchedOrderTable.id);
+            }
           }
         }
 
@@ -1082,6 +1094,25 @@ export function useStaffKdsController() {
               setActiveSequence(reconstructed);
               setMissionPhase(curTaskStatus === "arrived" ? "arrived" : "moving");
               localStorage.setItem("vora_active_sequence", JSON.stringify(reconstructed));
+              // Sync busy robot status & clear dispatch form so active delivery isn't re-dispatched
+              if (busyRobot) {
+                setRobots((prev) =>
+                  prev.map((r) =>
+                    r.id === busyRobot.id || r.code === busyRobot.code
+                      ? {
+                          ...r,
+                          status: "Delivering",
+                          currentZone: `Đang đến ${reconstructed.legs[currentIdx]?.tableNo || ""}`.trim(),
+                        }
+                      : r,
+                  ),
+                );
+              }
+              setTray1Table("");
+              setTray2Table("");
+              setTray1OrderId("");
+              setTray2OrderId("");
+              setIsTray2Active(false);
             } else {
               setActiveSequence(null);
               setMissionPhase("idle");
@@ -1262,22 +1293,62 @@ export function useStaffKdsController() {
       status: "empty",
     };
 
+  // Check if a robot is currently busy executing an active mission or non-Idle
+  const isRobotBusy = React.useCallback(
+    (r: RobotFleetItem): boolean => {
+      if (r.status && r.status !== "Idle") return true;
+      if (
+        activeSequence &&
+        activeSequence.status === "in_progress" &&
+        ((activeSequence.robotId && r.id === activeSequence.robotId) ||
+          (activeSequence.robotCode && r.code === activeSequence.robotCode) ||
+          (activeSequence.robotName && r.name === activeSequence.robotName))
+      ) {
+        return true;
+      }
+      return false;
+    },
+    [activeSequence],
+  );
+
+  // Tables currently locked by an active delivery leg or serving status
+  const activeDeliveryTableNames = useMemo(() => {
+    const names = new Set<string>();
+    if (activeSequence && activeSequence.status === "in_progress") {
+      activeSequence.legs.forEach((leg) => {
+        if (leg.status !== "completed" && leg.tableNo) {
+          names.add(leg.tableNo);
+        }
+      });
+    }
+    tables.forEach((t) => {
+      if (t.status === "serving" && t.name) {
+        names.add(t.name);
+      }
+    });
+    return Array.from(names);
+  }, [activeSequence, tables]);
+
   // SMART AUTO-SELECT ALGORITHM:
-  // 1. Filter robots with status 'idle' and battery >= 20% (unified with Backend low-battery threshold)
-  // 2. Prioritize robot with highest battery
+  // 1. Filter robots with status 'Idle' (not executing active sequence) and battery >= 20%
+  // 2. Prioritize robot with highest battery; never fall back to a busy robot
   const autoSelectedRobot = useMemo(() => {
     const idleRobots = robots.filter(
-      (r) => (r.status === "Idle" || !r.status) && (r.battery >= 20 || r.battery === undefined),
+      (r) => !isRobotBusy(r) && (r.battery >= 20 || r.battery === undefined),
     );
     if (idleRobots.length > 0) {
       return [...idleRobots].sort((a, b) => b.battery - a.battery)[0];
     }
-    return robots[0] || null;
-  }, [robots]);
-  // Active chosen robot (Auto or Manual)
-  const effectiveRobot = isAutoSelectMode
-    ? autoSelectedRobot
-    : robots.find((r) => r.code === manualSelectedRobot) || autoSelectedRobot || robots[0] || null;
+    return null;
+  }, [robots, isRobotBusy]);
+  // Active chosen robot (Auto or Manual — never selects a busy robot)
+  const effectiveRobot = useMemo(() => {
+    if (isAutoSelectMode) return autoSelectedRobot;
+    const manual = robots.find(
+      (r) => r.code === manualSelectedRobot && !isRobotBusy(r),
+    );
+    return manual || autoSelectedRobot || null;
+  }, [isAutoSelectMode, autoSelectedRobot, robots, manualSelectedRobot, isRobotBusy]);
   const filteredTables = useMemo(() => {
     if (tableStatusFilter === "waiting") {
       return tables.filter(
@@ -1311,9 +1382,23 @@ export function useStaffKdsController() {
 
     if (matched && !matched.stationId && !matched.stationName) {
       showToast(
-        `Bàn "${tableName}" chưa được gán trạm robot. Vui lòng bấm [Gán/Đổi Trạm] để liên kết trước khi robot xuất phát!`,
+        `Bàn "${tableName}" chưa có điểm dừng. Gán trạm trước.`,
         "info",
       );
+      return;
+    }
+
+    const isBeingDelivered = activeDeliveryTableNames.some((n) =>
+      matched
+        ? matchesTableIdentifier(matched, n)
+        : normalizeTableCode(n) === normalizeTableCode(tableName),
+    );
+    if (isBeingDelivered) {
+      showToast(
+        `${tableName} đang được robot giao món. Vui lòng chọn bàn khác hoặc dùng Đổi Bàn.`,
+        "info",
+      );
+      return;
     }
 
     if (activeTrayTarget === "tray1" || (!isTray2Active && isTray1Active)) {
@@ -1544,20 +1629,40 @@ export function useStaffKdsController() {
   // Action: Select Pending Order -> Autofill Order ID & Destination Table in Active Tray
   const handleSelectPendingOrder = (order: PendingOrderDto) => {
     setActiveOrderId(order.id);
+    const matchedOrderTable = order.tableNo
+      ? tables.find((t) => matchesTableIdentifier(t, order.tableNo!))
+      : undefined;
+    const canAssignOrderTable = Boolean(
+      order.tableNo &&
+        (!matchedOrderTable ||
+          ((matchedOrderTable.stationId || matchedOrderTable.stationName) &&
+            !activeDeliveryTableNames.some((n) =>
+              matchesTableIdentifier(matchedOrderTable, n),
+            ))),
+    );
+
     if (activeTrayTarget === "tray1" || (!isTray2Active && isTray1Active)) {
       setTray1OrderId(order.orderNumber);
       setIsTray1Active(true);
-      if (order.tableNo) {
-        setTray1Table(order.tableNo);
-        setSelectedTableId(order.tableNo.replace(/^Bàn\s*/i, ""));
+      if (order.tableNo && canAssignOrderTable) {
+        setTray1Table(matchedOrderTable?.name || order.tableNo);
+        setSelectedTableId(
+          matchedOrderTable?.id || order.tableNo.replace(/^Bàn\s*/i, ""),
+        );
+      } else if (order.tableNo && matchedOrderTable && !matchedOrderTable.stationId && !matchedOrderTable.stationName) {
+        showToast(`Bàn "${matchedOrderTable.name}" chưa có điểm dừng. Gán trạm trước.`, "info");
       }
       showToast(`Đã nạp đơn ${order.orderNumber} vào Khay 1.`);
     } else {
       setTray2OrderId(order.orderNumber);
       setIsTray2Active(true);
-      if (order.tableNo) {
-        setTray2Table(order.tableNo);
-        setSelectedTableId(order.tableNo.replace(/^Bàn\s*/i, ""));
+      if (order.tableNo && canAssignOrderTable) {
+        setTray2Table(matchedOrderTable?.name || order.tableNo);
+        setSelectedTableId(
+          matchedOrderTable?.id || order.tableNo.replace(/^Bàn\s*/i, ""),
+        );
+      } else if (order.tableNo && matchedOrderTable && !matchedOrderTable.stationId && !matchedOrderTable.stationName) {
+        showToast(`Bàn "${matchedOrderTable.name}" chưa có điểm dừng. Gán trạm trước.`, "info");
       }
       showToast(`Đã nạp đơn ${order.orderNumber} vào Khay 2.`);
     }
@@ -1578,9 +1683,30 @@ export function useStaffKdsController() {
       showToast("Vui lòng chọn bàn đích cho Khay 2 (Tầng Trên)!", "info");
       return;
     }
-    if (!effectiveRobot) {
+    if (!effectiveRobot || isRobotBusy(effectiveRobot)) {
       showToast("Không có robot nào sẵn sàng nhận lệnh điều phối!", "info");
       return;
+    }
+
+    const activeTrayNames = [
+      isTray1Active ? tray1Table : "",
+      isTray2Active ? tray2Table : "",
+    ].filter(Boolean);
+    for (const targetName of activeTrayNames) {
+      const matched = tables.find((t) => matchesTableIdentifier(t, targetName));
+      if (matched && !matched.stationId && !matched.stationName) {
+        showToast(`Bàn "${matched.name}" chưa có điểm dừng. Gán trạm trước.`, "info");
+        return;
+      }
+      const inDelivery = activeDeliveryTableNames.some((n) =>
+        matched
+          ? matchesTableIdentifier(matched, n)
+          : normalizeTableCode(n) === normalizeTableCode(targetName),
+      );
+      if (inDelivery) {
+        showToast(`${targetName} đang có robot giao món.`, "info");
+        return;
+      }
     }
 
     setIsDispatching(true);
@@ -1734,9 +1860,16 @@ export function useStaffKdsController() {
         time: timeStr,
       });
 
-      // Xóa đơn đã xuất khỏi danh sách chờ
+      // Xóa đơn đã xuất khỏi danh sách chờ và xóa sạch form để tránh gửi trùng lệnh
       const assignedOrderRefs = new Set(trayAssignments.map((t) => t.orderReference));
       setPendingOrders((prev) => prev.filter((o) => !assignedOrderRefs.has(o.orderNumber || o.id)));
+      setTray1Table("");
+      setTray2Table("");
+      setTray1OrderId("");
+      setTray2OrderId("");
+      setIsTray2Active(false);
+      setActiveTrayTarget("tray1");
+      setActiveOrderId(null);
 
       if (legs.length === 1) {
         showToast(
@@ -1801,19 +1934,123 @@ export function useStaffKdsController() {
         // If Physical DONE already completed this leg milliseconds earlier, keep locked & do not double-complete
         if (errCode === "DUPLICATE_CONFIRM_DONE" || errCode === "INVALID_STATE") {
           showToast(
-            confirmRes.message || `Lượt giao tại ${tableId} đã được xác nhận DONE trước đó.`,
+            confirmRes.message || `Lượt giao tại ${tableId} đã được xác nhận trước đó.`,
             "info",
           );
           return;
         }
+
+        // Fallback to REST confirm-next-table when no physical VORA v1.0 MQTT robot session is active (Edge simulator / web-only demo)
+        if (
+          errCode === "INVALID_SESSION" ||
+          errCode === "MQTT_DISABLED" ||
+          errCode === "MQTT_DISCONNECTED"
+        ) {
+          const fallbackRes = await robotService.confirmNextTable(
+            currentLeg.taskId,
+            "Nhân viên KDS",
+            false,
+          );
+          if (!fallbackRes.success) {
+            if (dedupKey) pendingConfirmDoneRef.current.delete(dedupKey);
+            showToast(
+              fallbackRes.message || "Không thể xác nhận đã lấy món cho lượt giao này.",
+              "info",
+            );
+            return;
+          }
+
+          if (dedupKey) {
+            completedDeliveryKeysRef.current.add(dedupKey);
+            pendingConfirmDoneRef.current.delete(dedupKey);
+          }
+
+          setTables((prev) =>
+            prev.map((t) =>
+              matchesTableIdentifier(t, currentLeg.tableNo)
+                ? { ...t, status: "served", assignedRobot: null }
+                : t,
+            ),
+          );
+
+          setRecentSqliteTasks((prev) =>
+            prev.map((rt) =>
+              normalizeTaskKey(rt.taskId) === normalizeTaskKey(currentLeg.taskId)
+                ? { ...rt, status: "completed" }
+                : rt,
+            ),
+          );
+
+          const isLastLeg =
+            fallbackRes.nextAction === "return_to_kitchen" ||
+            activeSequence.currentLegIndex >= activeSequence.legs.length - 1;
+
+          setActiveSequence((prev) => {
+            if (!prev || prev.status !== "in_progress") return prev;
+            const updatedLegs = [...prev.legs];
+            if (updatedLegs[prev.currentLegIndex]) {
+              updatedLegs[prev.currentLegIndex] = {
+                ...updatedLegs[prev.currentLegIndex],
+                status: "completed",
+              };
+            }
+            if (!isLastLeg && updatedLegs[prev.currentLegIndex + 1]) {
+              updatedLegs[prev.currentLegIndex + 1] = {
+                ...updatedLegs[prev.currentLegIndex + 1],
+                status: "delivering",
+              };
+              setMissionPhase("moving");
+              return {
+                ...prev,
+                currentLegIndex: prev.currentLegIndex + 1,
+                legs: updatedLegs,
+              };
+            }
+            setMissionPhase("returning");
+            return {
+              ...prev,
+              currentLegIndex: prev.legs.length,
+              legs: updatedLegs,
+              status: "completed",
+            };
+          });
+
+          if (isLastLeg) {
+            setLastDispatchedMission(null);
+            setRobots((prev) =>
+              prev.map((r) =>
+                (robotId && r.id === robotId) || r.code === activeSequence.robotCode
+                  ? { ...r, status: "Idle", currentZone: "Bếp Trung Tâm" }
+                  : r,
+              ),
+            );
+          }
+
+          showToast(
+            isLastLeg
+              ? `Đã xác nhận lấy món tại ${currentLeg.tableNo}. Robot đang quay về bếp.`
+              : `Đã xác nhận lấy món tại ${currentLeg.tableNo}. Robot tiếp tục tới bàn kế tiếp.`,
+            "success",
+          );
+          return;
+        }
+
         if (dedupKey) pendingConfirmDoneRef.current.delete(dedupKey);
-        showToast(confirmRes.message || "Không thể gửi lệnh CONFIRM_DONE tới robot!", "info");
+        if (errCode === "ROBOT_OFFLINE") {
+          showToast("Robot hiện đang ngoại tuyến, không thể gửi lệnh xác nhận.", "info");
+          return;
+        }
+        if (errCode === "ROBOT_UNSAFE") {
+          showToast("Robot đang ở trạng thái dừng khẩn cấp, hãy kiểm tra trước khi tiếp tục.", "info");
+          return;
+        }
+        showToast(confirmRes.message || "Không thể xác nhận đã lấy món cho robot.", "info");
         return;
       }
 
       // MQTT Contract v1.2: BE returns 202 Accepted; final completion & button lock occur on TABLE_DELIVERED event
       showToast(
-        `Đã gửi lệnh CONFIRM_DONE tới robot tại ${tableId}. Đang chờ robot xác nhận TABLE_DELIVERED...`,
+        `Đã gửi lệnh xác nhận tới robot tại ${tableId}. Đang chờ robot phản hồi...`,
         "success",
       );
     } catch (err) {
@@ -2491,22 +2728,65 @@ export function useStaffKdsController() {
     setIsAborting(true);
     const currentLeg = activeSequence.legs[activeSequence.currentLegIndex];
     const curTaskId = currentLeg?.taskId;
-    const robotId = effectiveRobot?.id;
+    const matchedMissionRobot = robots.find(
+      (r) =>
+        (activeSequence.robotId && r.id === activeSequence.robotId) ||
+        r.code === activeSequence.robotCode ||
+        r.name === activeSequence.robotName,
+    );
+    const robotId = activeSequence.robotId || matchedMissionRobot?.id;
+    const abortedTableNames = activeSequence.legs
+      .map((l) => l.tableNo)
+      .filter(Boolean);
+    const abortedTaskKeys = new Set(
+      activeSequence.legs.map((l) => normalizeTaskKey(l.taskId)),
+    );
     try {
       await robotService.abortTask(curTaskId, robotId);
       setMissionPhase("idle");
       setActiveSequence(null);
+      setLastDispatchedMission(null);
       setIsDispatching(false);
       setIsTaskPaused(false);
       setIsAbortConfirmModalOpen(false);
       localStorage.removeItem("vora_active_sequence");
       setRobots((prev) =>
         prev.map((r) =>
-          r.code === activeSequence.robotCode
+          (robotId && r.id === robotId) || r.code === activeSequence.robotCode
             ? { ...r, status: "Idle", currentZone: "Bếp Trung Tâm" }
             : r,
         ),
       );
+      setTables((prev) =>
+        prev.map((t) => {
+          const matchesAborted =
+            abortedTableNames.some((name) => matchesTableIdentifier(t, name)) ||
+            t.assignedRobot === activeSequence.robotCode;
+          if (!matchesAborted) return t;
+          return {
+            ...t,
+            status: t.status === "serving" ? "empty" : t.status,
+            assignedRobot: null,
+          };
+        }),
+      );
+      setRecentSqliteTasks((prev) =>
+        prev.map((rt) =>
+          abortedTaskKeys.has(normalizeTaskKey(rt.taskId))
+            ? { ...rt, status: "cancelled" }
+            : rt,
+        ),
+      );
+      void tableService
+        .getTables(subdomain)
+        .then((freshTables) => {
+          if (freshTables.length > 0) {
+            setTables(mapBackendTables(freshTables));
+          }
+        })
+        .catch(() => {
+          // Keep optimistic reset if refresh fails
+        });
       showToast("Đã hủy lượt điều phối và đưa Robot về trạng thái sẵn sàng!", "success");
     } catch {
       showToast("Lỗi khi hủy lệnh điều phối.", "info");
@@ -2555,7 +2835,7 @@ export function useStaffKdsController() {
     setIsMobileMenuOpen(false);
   };
 
-  const readyRobotsCount = robots.filter((r) => r.status === "Idle").length;
+  const readyRobotsCount = robots.filter((r) => !isRobotBusy(r)).length;
   const waitingTablesCount = tables.filter((t) => t.status === "waiting").length;
   const assignedStationCount = tables.filter((t) => Boolean(t.stationId || t.stationName)).length;
 
@@ -2900,6 +3180,7 @@ export function useStaffKdsController() {
     currentSelectedTable,
     autoSelectedRobot,
     effectiveRobot,
+    activeDeliveryTableNames,
     filteredTables,
     tablePage,
     tablePageSize,
