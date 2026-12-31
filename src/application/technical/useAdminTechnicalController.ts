@@ -889,7 +889,10 @@ export function useAdminTechnicalController() {
       ackTimestamp: ack.timestamp,
       ackSessionId: ack.sessionId ?? null,
     }));
-  }, [storeRobots, eStopState.commandId, eStopState.targetRobotId, eStopState.targetRobotName, eStopState.phase]);
+    if (eStopState.action === 'reset' && ack.accepted) {
+      setEmergencyStop(false);
+    }
+  }, [storeRobots, eStopState.commandId, eStopState.targetRobotId, eStopState.targetRobotName, eStopState.phase, eStopState.action]);
 
   // Action: Send EMERGENCY_STOP command (STOP-only; never toggles to unlock/restore and never runs automatically)
   const handleEmergencyStop = useCallback(async () => {
@@ -900,6 +903,7 @@ export function useAdminTechnicalController() {
       const errorMessage = target.error || 'Không xác định được ID robot hợp lệ.';
       setEStopState({
         phase: 'api_error',
+        action: 'stop',
         errorMessage,
         requestedAtUtc: new Date().toISOString(),
       });
@@ -913,6 +917,7 @@ export function useAdminTechnicalController() {
 
     setEStopState({
       phase: 'sending',
+      action: 'stop',
       targetRobotId: target.robotId,
       targetRobotName: target.robotName,
       requestedAtUtc: requestStartedUtc,
@@ -924,6 +929,7 @@ export function useAdminTechnicalController() {
       setEmergencyStop(true);
       setEStopState({
         phase: 'requested',
+        action: 'stop',
         targetRobotId: data?.robotId || target.robotId,
         targetRobotName: data?.robotName || target.robotName,
         commandId: data?.commandId,
@@ -950,6 +956,7 @@ export function useAdminTechnicalController() {
         'Không thể gọi API emergency-stop.';
       setEStopState({
         phase: 'api_error',
+        action: 'stop',
         targetRobotId: target.robotId,
         targetRobotName: target.robotName,
         httpStatus,
@@ -958,6 +965,87 @@ export function useAdminTechnicalController() {
       });
       showToast(
         `Lỗi API E-Stop${httpStatus ? ` (HTTP ${httpStatus})` : ''}: ${serverErr}`,
+        'warning'
+      );
+    } finally {
+      eStopInFlightRef.current = false;
+    }
+  }, [selectedAmr, rawRobots, tenantSlug, currentUser, showToast]);
+
+  // Action: Send explicit RESET_EMERGENCY_STOP command to clear latch and optionally resume mission after robot safety check
+  const handleResetEmergencyStop = useCallback(async (resumeMission: boolean = true) => {
+    if (eStopInFlightRef.current) return;
+
+    const target = resolveEmergencyStopTarget(selectedAmr, rawRobots, tenantSlug);
+    if (!target.ok || !target.robotId) {
+      const errorMessage = target.error || 'Không xác định được ID robot hợp lệ.';
+      setEStopState({
+        phase: 'api_error',
+        action: 'reset',
+        resumeMission,
+        errorMessage,
+        requestedAtUtc: new Date().toISOString(),
+      });
+      showToast(`Lỗi gửi RESET_EMERGENCY_STOP: ${errorMessage}`, 'warning');
+      return;
+    }
+
+    eStopInFlightRef.current = true;
+    const issuedBy = currentUser?.email || currentUser?.name || 'technical-web';
+    const requestStartedUtc = new Date().toISOString();
+
+    setEStopState({
+      phase: 'sending',
+      action: 'reset',
+      resumeMission,
+      targetRobotId: target.robotId,
+      targetRobotName: target.robotName,
+      requestedAtUtc: requestStartedUtc,
+    });
+
+    try {
+      const response = await robotMonitorService.resetEmergencyStop(target.robotId, resumeMission, issuedBy);
+      const data = response.data;
+      setEStopState({
+        phase: 'requested',
+        action: 'reset',
+        resumeMission,
+        targetRobotId: data?.robotId || target.robotId,
+        targetRobotName: data?.robotName || target.robotName,
+        commandId: data?.commandId,
+        sessionId: data?.sessionId ?? null,
+        issuedAt: data?.issuedAt ?? null,
+        expiresAt: data?.expiresAt ?? null,
+        httpStatus: response.status,
+        mqttPublished: data?.mqttPublish ? data.mqttPublish.published : null,
+        mqttPublishReason: data?.mqttPublish?.reason ?? null,
+        mqttQos: data?.mqttPublish?.qos ?? null,
+        mqttRetain: data?.mqttPublish?.retain ?? null,
+        requestedAtUtc: requestStartedUtc,
+      });
+      showToast(
+        `Đã gửi lệnh RESET_EMERGENCY_STOP (${data?.commandId || 'no-id'}) tới ${target.robotName}. Đang chờ robot xác nhận an toàn...`,
+        'info'
+      );
+    } catch (err: any) {
+      const httpStatus: number | undefined = err?.response?.status;
+      const serverErr =
+        err?.response?.data?.error ||
+        err?.response?.data?.message ||
+        err?.message ||
+        'Không thể gọi API reset-emergency-stop.';
+      setEStopState({
+        phase: 'api_error',
+        action: 'reset',
+        resumeMission,
+        targetRobotId: target.robotId,
+        targetRobotName: target.robotName,
+        httpStatus,
+        errorMessage: String(serverErr),
+        requestedAtUtc: requestStartedUtc,
+      });
+      showToast(
+        `Lỗi API Reset E-Stop${httpStatus ? ` (HTTP ${httpStatus})` : ''}: ${serverErr}`,
         'warning'
       );
     } finally {
@@ -1073,6 +1161,7 @@ export function useAdminTechnicalController() {
     setEmergencyStop,
     eStopState,
     handleEmergencyStop,
+    handleResetEmergencyStop,
     missionToCancel,
     setMissionToCancel,
     isCancelingMission,

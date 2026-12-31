@@ -48,4 +48,13 @@ describe('robotMonitorService', () => {
       params: { issuedBy: 'Tech Lead' },
     });
   });
+
+  it('resetEmergencyStop posts resumeMission and issuedBy', async () => {
+    post.mockResolvedValue({ data: { commandId: 'cmd-reset' } });
+    await robotMonitorService.resetEmergencyStop('r1', true, 'tech@vora.vn');
+    expect(post).toHaveBeenCalledWith('/v1/robots/r1/reset-emergency-stop', {
+      resumeMission: true,
+      issuedBy: 'tech@vora.vn',
+    });
+  });
 });

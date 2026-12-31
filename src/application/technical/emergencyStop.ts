@@ -12,6 +12,8 @@ export type EStopPhase =
 
 export interface EStopDispatchState {
   phase: EStopPhase;
+  action?: 'stop' | 'reset';
+  resumeMission?: boolean;
   targetRobotId?: string;
   targetRobotName?: string;
   commandId?: string;

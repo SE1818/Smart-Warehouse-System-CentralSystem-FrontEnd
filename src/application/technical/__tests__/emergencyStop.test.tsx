@@ -166,4 +166,26 @@ describe('TechnicalTopHeader E-Stop UI', () => {
     expect(screen.getByTestId('estop-status-acked')).toHaveTextContent('ALREADY_STOPPED');
     expect(screen.queryByTestId('estop-status-requested')).not.toBeInTheDocument();
   });
+
+  it('renders separate reset button when handleResetEmergencyStop is provided and dispatches resumeMission=true', async () => {
+    const user = userEvent.setup();
+    const handleResetEmergencyStop = vi.fn().mockResolvedValue(undefined);
+    const ctrl = createMockTechnicalController({
+      activeSubTab: 'dashboard',
+      setIsMobileMenuOpen: vi.fn(),
+      isSimulationRunning: false,
+      setIsSimulationRunning: vi.fn(),
+      emergencyStop: true,
+      eStopState: { phase: 'robot_acked', action: 'stop', commandId: 'cmd-stop' },
+      handleEmergencyStop: vi.fn(),
+      handleResetEmergencyStop,
+      currentUser: { tenantName: 'ACCA03260 RESTAURANT' } as never,
+      tenantSlug: 'acca03260',
+    } as never);
+
+    render(<TechnicalTopHeader ctrl={ctrl} />);
+    const resetBtn = screen.getByTestId('reset-estop-btn');
+    await user.click(resetBtn);
+    expect(handleResetEmergencyStop).toHaveBeenCalledWith(true);
+  });
 });

@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, RefreshCw, ShieldAlert, Menu } from 'lucide-react';
+import { AlertTriangle, Play, RefreshCw, ShieldAlert, Menu } from 'lucide-react';
 import type { AdminTechnicalController } from '@/application/technical/useAdminTechnicalController';
 
 export const TechnicalTopHeader: React.FC<{ ctrl: AdminTechnicalController }> = ({ ctrl }) => {
@@ -11,11 +11,19 @@ export const TechnicalTopHeader: React.FC<{ ctrl: AdminTechnicalController }> = 
     emergencyStop,
     eStopState,
     handleEmergencyStop,
+    handleResetEmergencyStop,
+    amrNodes,
     showToast,
     currentUser,
     tenantSlug,
     loadData,
   } = ctrl;
+
+  const hasEmergencyStoppedRobot =
+    emergencyStop ||
+    eStopState?.phase === 'robot_acked' ||
+    (Array.isArray(amrNodes) && amrNodes.some((n) => n.emergencyStopped));
+  const isResetAction = eStopState?.action === 'reset';
 
   const tabLabels: Record<typeof activeSubTab, string> = {
     dashboard: 'Tổng quan kỹ thuật',
@@ -99,6 +107,27 @@ export const TechnicalTopHeader: React.FC<{ ctrl: AdminTechnicalController }> = 
             <span>{isSimulationRunning ? 'Mô phỏng: Bật' : 'Mô phỏng: Dừng'}</span>
           </button>
 
+          {typeof handleResetEmergencyStop === 'function' && hasEmergencyStoppedRobot && (
+            <button
+              type="button"
+              disabled={eStopState?.phase === 'sending'}
+              data-testid="reset-estop-btn"
+              onClick={() => {
+                void handleResetEmergencyStop(true);
+              }}
+              className={`h-8 px-3 rounded-lg text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors bg-emerald-600 hover:bg-emerald-700 ${
+                eStopState?.phase === 'sending' ? 'opacity-60 cursor-wait' : 'cursor-pointer'
+              }`}
+              title="Gửi lệnh RESET_EMERGENCY_STOP (resumeMission=true) để robot kiểm tra an toàn và tiếp tục"
+            >
+              <Play className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">
+                {eStopState?.phase === 'sending' && isResetAction ? 'Đang mở khóa...' : 'Mở khóa & Tiếp tục'}
+              </span>
+              <span className="sm:hidden">Tiếp tục</span>
+            </button>
+          )}
+
           <button
             type="button"
             disabled={eStopState?.phase === 'sending'}
@@ -112,9 +141,9 @@ export const TechnicalTopHeader: React.FC<{ ctrl: AdminTechnicalController }> = 
           >
             <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
             <span className="hidden sm:inline">
-              {eStopState?.phase === 'sending' ? 'Đang gửi E-Stop...' : 'E-Stop'}
+              {eStopState?.phase === 'sending' && !isResetAction ? 'Đang gửi E-Stop...' : 'E-Stop'}
             </span>
-            <span className="sm:hidden">{eStopState?.phase === 'sending' ? '...' : 'E-Stop'}</span>
+            <span className="sm:hidden">{eStopState?.phase === 'sending' && !isResetAction ? '...' : 'E-Stop'}</span>
           </button>
         </div>
       </header>
@@ -149,7 +178,11 @@ export const TechnicalTopHeader: React.FC<{ ctrl: AdminTechnicalController }> = 
             <div className="flex items-center gap-2 min-w-0">
               <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0" />
               <span>
-                <strong>Đã gửi yêu cầu E-Stop — Chờ xác nhận từ robot</strong>
+                <strong>
+                  {isResetAction
+                    ? 'Đã gửi lệnh RESET_EMERGENCY_STOP — Chờ xác nhận từ robot'
+                    : 'Đã gửi yêu cầu E-Stop — Chờ xác nhận từ robot'}
+                </strong>
                 {eStopState.httpStatus ? ` (HTTP ${eStopState.httpStatus})` : ''}
                 {eStopState.commandId ? ` • commandId: ${eStopState.commandId}` : ''}
                 {eStopState.sessionId ? ` • sessionId: ${eStopState.sessionId}` : ''}
@@ -177,7 +210,11 @@ export const TechnicalTopHeader: React.FC<{ ctrl: AdminTechnicalController }> = 
           <div className="flex items-center gap-2 min-w-0">
             <ShieldAlert className="w-4 h-4 text-emerald-700 shrink-0" />
             <span>
-              <strong>Robot đã xác nhận E-Stop (command/ack accepted=true)</strong>
+              <strong>
+                {isResetAction
+                  ? 'Robot đã xác nhận RESET_EMERGENCY_STOP (command/ack accepted=true)'
+                  : 'Robot đã xác nhận E-Stop (command/ack accepted=true)'}
+              </strong>
               {eStopState.commandId ? ` • commandId: ${eStopState.commandId}` : ''}
               {eStopState.ackSessionId ? ` • sessionId: ${eStopState.ackSessionId}` : ''}
               {eStopState.ackCode ? ` • code: ${eStopState.ackCode}` : ''}

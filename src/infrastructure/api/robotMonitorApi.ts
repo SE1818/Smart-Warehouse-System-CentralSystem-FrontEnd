@@ -43,6 +43,21 @@ export interface EmergencyStopApiResponse {
   mqttPublish?: EmergencyStopPublishInfo | null;
 }
 
+export interface ResetEmergencyStopApiResponse {
+  message: string;
+  robotId: string;
+  robotName: string;
+  commandId: string;
+  sessionId?: string | null;
+  resumeMission: boolean;
+  issuedAt?: string | null;
+  expiresAt?: string | null;
+  currentStatus: string;
+  issuedBy: string;
+  requestedAt: string;
+  mqttPublish?: EmergencyStopPublishInfo | null;
+}
+
 export const robotMonitorService = {
   getRobots() {
     return apiClient.get<RobotConnection[]>('/v1/robots');
@@ -58,6 +73,15 @@ export const robotMonitorService = {
       `/v1/robots/${encodeURIComponent(robotId)}/emergency-stop`,
       undefined,
       issuedBy ? { params: { issuedBy } } : undefined
+    );
+  },
+  resetEmergencyStop(robotId: string, resumeMission: boolean = true, issuedBy?: string) {
+    return apiClient.post<ResetEmergencyStopApiResponse>(
+      `/v1/robots/${encodeURIComponent(robotId)}/reset-emergency-stop`,
+      {
+        resumeMission,
+        ...(issuedBy ? { issuedBy } : {}),
+      }
     );
   }
 };
