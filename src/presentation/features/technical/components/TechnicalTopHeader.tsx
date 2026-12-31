@@ -22,7 +22,7 @@ export const TechnicalTopHeader: React.FC<{ ctrl: AdminTechnicalController }> = 
   const hasEmergencyStoppedRobot =
     emergencyStop ||
     eStopState?.phase === 'robot_acked' ||
-    (Array.isArray(amrNodes) && amrNodes.some((n) => n.emergencyStopped));
+    (Array.isArray(amrNodes) && amrNodes.some((n) => n.emergencyStopped || n.motionLocked));
   const isResetAction = eStopState?.action === 'reset';
 
   const tabLabels: Record<typeof activeSubTab, string> = {
