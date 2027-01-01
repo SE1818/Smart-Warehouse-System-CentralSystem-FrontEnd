@@ -150,4 +150,24 @@ describe('portalClient & tenantService resolution', () => {
     expect(rtMetric.worldY).toBe(2.4);
     expect(rtMetric.targetTable).toContain('Trạm Thay Pin');
   });
+
+  it('[N] tableService.getTables sends user tenant GUID instead of slug and preserves empty list without unscoped fallback', async () => {
+    const tenantGuid = 'c3599c44-e87e-46e7-a9f5-815245ace2ca';
+    localStorage.setItem('user', JSON.stringify({ tenantId: tenantGuid }));
+
+    const { portalClient } = await import('@/infrastructure/api/portal/portalClient');
+    const { default: apiClient } = await import('@/infrastructure/http/apiClient');
+    const { tableService } = await import('@/infrastructure/api/portal/tableApi');
+
+    const portalGetSpy = vi.spyOn(portalClient, 'get').mockResolvedValueOnce({
+      data: [],
+    } as Awaited<ReturnType<typeof portalClient.get>>);
+    const apiGetMock = apiClient.get as ReturnType<typeof vi.fn>;
+
+    const result = await tableService.getTables('goldenbbq');
+
+    expect(portalGetSpy).toHaveBeenCalledWith(`/tables?storeId=${tenantGuid}`);
+    expect(apiGetMock).not.toHaveBeenCalled();
+    expect(result).toEqual([]);
+  });
 });

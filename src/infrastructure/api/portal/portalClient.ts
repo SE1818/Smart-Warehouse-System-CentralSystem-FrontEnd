@@ -57,10 +57,31 @@ export const portalClient = axios.create({
   },
 });
 
+const GUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 portalClient.interceptors.request.use((config) => {
   const token = localStorage.getItem('authToken');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
+  }
+  if (!config.headers['X-Tenant-Id']) {
+    try {
+      const rawUser = localStorage.getItem('user');
+      if (rawUser) {
+        const u = JSON.parse(rawUser);
+        const candidate = [u.tenantId, u.storeId].find(
+          (v): v is string =>
+            typeof v === 'string' &&
+            GUID_REGEX.test(v.trim()) &&
+            v.trim() !== '00000000-0000-0000-0000-000000000000'
+        );
+        if (candidate) {
+          config.headers['X-Tenant-Id'] = candidate.trim();
+        }
+      }
+    } catch {
+      // Ignore malformed user cache
+    }
   }
   return config;
 });

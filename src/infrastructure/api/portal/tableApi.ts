@@ -2,65 +2,66 @@ import apiClient from '@/infrastructure/http/apiClient';
 import type { DiningTableDto } from '@/domain/entities/table';
 import { portalClient, resolveEffectiveStoreId, extractErrorMessage } from './portalClient';
 
+const GUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DUMMY_STORE_GUID = '11111111-1111-1111-1111-111111111111';
+
+const resolveQueryStoreGuid = (storeIdOrSlug?: string): string | null => {
+  const trimmed = storeIdOrSlug?.trim();
+  if (trimmed && GUID_REGEX.test(trimmed) && trimmed !== '00000000-0000-0000-0000-000000000000') {
+    return trimmed;
+  }
+  const fallback = resolveEffectiveStoreId();
+  if (GUID_REGEX.test(fallback) && fallback !== DUMMY_STORE_GUID) {
+    return fallback;
+  }
+  return null;
+};
+
+const mapTableDto = (t: any): DiningTableDto => ({
+  id: t.id?.toString() || t.tableNo || 'Table',
+  tableNo: t.tableNo || t.name || 'Bàn',
+  tableName: t.tableName || (t.tableNo ? `Bàn ${t.tableNo}` : 'Bàn'),
+  zone: t.zone || 'Khu Trong Nhà',
+  capacity: t.capacity || 4,
+  status: (t.status === 'Available' || t.status === 'empty' ? 'empty'
+    : t.status === 'Occupied' || t.status === 'occupied' ? 'occupied'
+    : t.status === 'WaitingForService' || t.status === 'waiting' ? 'waiting'
+    : t.status === 'Served' || t.status === 'Serving' || t.status === 'serving' ? 'serving'
+    : 'empty') as DiningTableDto['status'],
+  assignedRobotCode: t.assignedRobotCode || null,
+  stationId: t.stationId || null,
+  stationName: t.stationName || null,
+  isRestricted: t.isRestricted,
+  currentOrders: t.currentOrders || [],
+  orderTime: t.orderTime || null,
+  worldX: typeof t.worldX === 'number' ? t.worldX : t.xCoord,
+  worldY: typeof t.worldY === 'number' ? t.worldY : t.yCoord,
+});
+
 export const tableService = {
   // Danh sách bàn tải từ BE (API / Active SLAM Map), có SQLite cache cho chế độ offline
   getTables: async (storeIdOrSlug?: string): Promise<DiningTableDto[]> => {
+    const queryStoreId = resolveQueryStoreGuid(storeIdOrSlug);
+    const query = queryStoreId ? `?storeId=${encodeURIComponent(queryStoreId)}` : '';
+
     // 0. Nếu chạy trên Edge node (port 3200 hoặc edge hostname), ưu tiên tải trực tiếp từ SQLite Edge
     const isEdgeHost = typeof window !== 'undefined' && (window.location.port === '3200' || window.location.hostname?.endsWith('.local'));
     if (isEdgeHost) {
       try {
-        const edgeRes = await apiClient.get<any[]>('/v1/tables');
-        if (edgeRes.data && Array.isArray(edgeRes.data) && edgeRes.data.length > 0) {
-          return edgeRes.data.map((t: any) => ({
-            id: t.id?.toString() || t.tableNo || 'Table',
-            tableNo: t.tableNo || t.name || 'Bàn',
-            tableName: t.tableName || (t.tableNo ? `Bàn ${t.tableNo}` : 'Bàn'),
-            zone: t.zone || 'Khu Trong Nhà',
-            capacity: t.capacity || 4,
-            status: (t.status === 'Available' || t.status === 'empty' ? 'empty'
-              : t.status === 'Occupied' || t.status === 'occupied' ? 'occupied'
-              : t.status === 'WaitingForService' || t.status === 'waiting' ? 'waiting'
-              : t.status === 'Served' || t.status === 'Serving' || t.status === 'serving' ? 'serving'
-              : 'empty') as DiningTableDto['status'],
-            assignedRobotCode: t.assignedRobotCode || null,
-            stationId: t.stationId || null,
-            stationName: t.stationName || null,
-            isRestricted: t.isRestricted,
-            currentOrders: t.currentOrders || [],
-            orderTime: t.orderTime || null,
-            worldX: typeof t.worldX === 'number' ? t.worldX : t.xCoord,
-            worldY: typeof t.worldY === 'number' ? t.worldY : t.yCoord,
-          }));
+        const edgeRes = await apiClient.get<any[]>(`/v1/tables${query}`);
+        if (edgeRes.data && Array.isArray(edgeRes.data)) {
+          return edgeRes.data.map(mapTableDto);
         }
       } catch {
         // Fallback to central API
       }
     }
 
-    // 1. Thử truy vấn API backend cấu hình bàn ăn
+    // 1. Thử truy vấn API backend cấu hình bàn ăn (trả về ngay cả khi mảng rỗng để tránh leak cross-tenant)
     try {
-      const res = await portalClient.get(`/tables${storeIdOrSlug ? `?storeId=${storeIdOrSlug}` : ''}`);
-      if (res.data && Array.isArray(res.data) && res.data.length > 0) {
-        return res.data.map((t: any) => ({
-          id: t.id?.toString() || t.tableNo || 'Table',
-          tableNo: t.tableNo || t.name || 'Bàn',
-          tableName: t.tableName || (t.tableNo ? `Bàn ${t.tableNo}` : 'Bàn'),
-          zone: t.zone || 'Khu Trong Nhà',
-          capacity: t.capacity || 4,
-          status: (t.status === 'Available' || t.status === 'empty' ? 'empty'
-            : t.status === 'Occupied' || t.status === 'occupied' ? 'occupied'
-            : t.status === 'WaitingForService' || t.status === 'waiting' ? 'waiting'
-            : t.status === 'Served' || t.status === 'Serving' || t.status === 'serving' ? 'serving'
-            : 'empty') as DiningTableDto['status'],
-          assignedRobotCode: t.assignedRobotCode || null,
-          stationId: t.stationId || null,
-          stationName: t.stationName || null,
-          isRestricted: t.isRestricted,
-          currentOrders: t.currentOrders || [],
-          orderTime: t.orderTime || null,
-          worldX: typeof t.worldX === 'number' ? t.worldX : t.xCoord,
-          worldY: typeof t.worldY === 'number' ? t.worldY : t.yCoord,
-        }));
+      const res = await portalClient.get(`/tables${query}`);
+      if (res.data && Array.isArray(res.data)) {
+        return res.data.map(mapTableDto);
       }
     } catch {
       // Backend /tables chưa có hoặc offline
@@ -68,41 +69,12 @@ export const tableService = {
 
     // 2. Thử truy vấn qua Edge Node RobotService (Local SQLite tables)
     try {
-      const edgeRes = await apiClient.get<any[]>('/v1/tables');
-      if (edgeRes.data && Array.isArray(edgeRes.data) && edgeRes.data.length > 0) {
-        return edgeRes.data.map((t: any) => ({
-          id: t.id?.toString() || t.tableNo || 'Table',
-          tableNo: t.tableNo || t.name || 'Bàn',
-          tableName: t.tableName || (t.tableNo ? `Bàn ${t.tableNo}` : 'Bàn'),
-          zone: t.zone || 'Khu Trong Nhà',
-          capacity: t.capacity || 4,
-          status: (t.status === 'Available' || t.status === 'empty' ? 'empty'
-            : t.status === 'Occupied' || t.status === 'occupied' ? 'occupied'
-            : t.status === 'WaitingForService' || t.status === 'waiting' ? 'waiting'
-            : t.status === 'Served' || t.status === 'Serving' || t.status === 'serving' ? 'serving'
-            : 'empty') as DiningTableDto['status'],
-          assignedRobotCode: t.assignedRobotCode || null,
-          stationId: t.stationId || null,
-          stationName: t.stationName || null,
-          isRestricted: t.isRestricted,
-          currentOrders: t.currentOrders || [],
-          orderTime: t.orderTime || null,
-          worldX: typeof t.worldX === 'number' ? t.worldX : t.xCoord,
-          worldY: typeof t.worldY === 'number' ? t.worldY : t.yCoord,
-        }));
+      const edgeRes = await apiClient.get<any[]>(`/v1/tables${query}`);
+      if (edgeRes.data && Array.isArray(edgeRes.data)) {
+        return edgeRes.data.map(mapTableDto);
       }
     } catch {
       // Edge node offline
-    }
-
-    // 2. Fallback nếu không kết nối được BE
-    try {
-      const sqliteTables: DiningTableDto[] = [];
-      if (sqliteTables && sqliteTables.length > 0) {
-        return sqliteTables;
-      }
-    } catch (err) {
-      // Offline fallback
     }
 
     return [];
