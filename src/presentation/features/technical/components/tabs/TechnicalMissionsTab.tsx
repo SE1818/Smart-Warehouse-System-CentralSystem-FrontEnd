@@ -20,9 +20,9 @@ export const TechnicalMissionsTab: React.FC<{ ctrl: AdminTechnicalController }> 
   } = ctrl;
   return (
     <>
-              <div className="h-[calc(100vh-88px)] min-h-[480px] flex flex-col gap-3">
+              <div className="flex-1 min-h-[480px] lg:min-h-0 flex flex-col gap-3">
                 <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-3">
-                  <div className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm flex items-center justify-between">
+                  <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm flex items-center justify-between">
                     <div>
                       <span className="text-[11px] font-bold text-slate-500 uppercase font-mono">Tổng Lệnh Trong Hàng Đợi</span>
                       <div className="text-2xl font-black text-slate-900 font-mono tabular-nums mt-0.5">{missions.length}</div>
@@ -32,7 +32,7 @@ export const TechnicalMissionsTab: React.FC<{ ctrl: AdminTechnicalController }> 
                       <Navigation className="w-5 h-5" />
                     </div>
                   </div>
-                  <div className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm flex items-center justify-between">
+                  <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm flex items-center justify-between">
                     <div>
                       <span className="text-[11px] font-bold text-slate-500 uppercase font-mono">Đang Thực Thi</span>
                       <div className="text-2xl font-black text-cyan-600 font-mono tabular-nums mt-0.5">
@@ -44,7 +44,7 @@ export const TechnicalMissionsTab: React.FC<{ ctrl: AdminTechnicalController }> 
                       <Clock className="w-5 h-5" />
                     </div>
                   </div>
-                  <div className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm flex items-center justify-between">
+                  <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm flex items-center justify-between">
                     <div>
                       <span className="text-[11px] font-bold text-slate-500 uppercase font-mono">Ưu Tiên Cao</span>
                       <div className="text-2xl font-black text-rose-600 font-mono tabular-nums mt-0.5">
@@ -56,7 +56,7 @@ export const TechnicalMissionsTab: React.FC<{ ctrl: AdminTechnicalController }> 
                       <TrendingUp className="w-5 h-5" />
                     </div>
                   </div>
-                  <div className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm flex items-center justify-between">
+                  <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm flex items-center justify-between">
                     <div>
                       <span className="text-[11px] font-bold text-slate-500 uppercase font-mono">Hoàn Thành / Hủy</span>
                       <div className="text-2xl font-black text-emerald-600 font-mono tabular-nums mt-0.5">
@@ -70,7 +70,7 @@ export const TechnicalMissionsTab: React.FC<{ ctrl: AdminTechnicalController }> 
                   </div>
                 </div>
 
-              <div className="flex-1 min-h-0 bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-col gap-3">
+              <div className="flex-1 min-h-0 bg-white border border-slate-200 rounded-xl p-4 shadow-xs flex flex-col gap-3">
                 <div className="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-slate-200">
                   <div>
                     <h3 className="text-sm font-extrabold text-slate-900 tracking-tight">Quản Lý Toàn Bộ Nhiệm Vụ Điều Phối</h3>

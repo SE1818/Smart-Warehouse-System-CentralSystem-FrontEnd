@@ -293,7 +293,7 @@ export const EdgeRobotLogsPanel: React.FC<EdgeRobotLogsPanelProps> = ({
   const activeCategoryMeta = categoryTabs.find((t) => t.key === activeCategory) || categoryTabs[0];
 
   return (
-    <div className="lg:h-[calc(100vh-88px)] min-h-[520px] flex flex-col gap-3 font-sans text-slate-800">
+    <div className="flex-1 min-h-[520px] lg:min-h-0 flex flex-col gap-3 font-sans text-slate-800">
       {/* Header */}
       <div className="shrink-0 bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
         <div className="space-y-0.5">

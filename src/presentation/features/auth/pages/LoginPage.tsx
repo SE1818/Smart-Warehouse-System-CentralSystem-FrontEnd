@@ -1,6 +1,7 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
+import { CheckCircle2, Eye, EyeOff } from 'lucide-react';
 import { authService, tenantService, robotService } from '@/infrastructure';
 import type { EdgeNodeInfo } from '@/infrastructure/api/robotApi';
 import { Icons } from '@/presentation/components/common/Icons';
@@ -8,7 +9,9 @@ import { Icons } from '@/presentation/components/common/Icons';
 export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
   const [emailNotVerified, setEmailNotVerified] = useState(false);
   const [loading, setLoading] = useState(false);
   const [edgeNode, setEdgeNode] = useState<EdgeNodeInfo | null>(null);
@@ -21,7 +24,7 @@ export function LoginPage() {
     if (state?.passwordResetSuccess) {
       setError('');
       setEmailNotVerified(false);
-      setError('Đổi mật khẩu thành công. Vui lòng đăng nhập bằng mật khẩu mới.');
+      setSuccessMessage('Đổi mật khẩu thành công. Vui lòng đăng nhập bằng mật khẩu mới.');
     }
     if (state?.accessDeniedReason) {
       setError(state.accessDeniedReason);
@@ -66,6 +69,7 @@ export function LoginPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setSuccessMessage('');
     setEmailNotVerified(false);
 
     if (!validateForm()) {
@@ -231,6 +235,16 @@ export function LoginPage() {
           </div>
         )}
 
+        {successMessage && (
+          <div
+            role="status"
+            className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-700 text-xs font-medium leading-relaxed flex items-start gap-2.5"
+          >
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+            <span>{successMessage}</span>
+          </div>
+        )}
+
         {error && (
           <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-medium leading-relaxed flex flex-col gap-2">
             <div className="flex items-start gap-2.5">
@@ -275,14 +289,24 @@ export function LoginPage() {
                 Quên mật khẩu?
               </Link>
             </div>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0062FF]/15 focus:border-[#0062FF] focus:bg-white text-sm text-slate-900 font-medium placeholder-slate-400 transition-all"
-              required
-            />
+            <div className="relative">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full px-4 pr-11 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0062FF]/15 focus:border-[#0062FF] focus:bg-white text-sm text-slate-900 font-medium placeholder-slate-400 transition-all"
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
           </div>
 
           <button

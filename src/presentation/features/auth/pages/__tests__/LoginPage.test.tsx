@@ -186,7 +186,23 @@ describe('LoginPage', () => {
         <LoginPage />
       </MemoryRouter>
     );
-    expect(screen.getByText('Đổi mật khẩu thành công. Vui lòng đăng nhập bằng mật khẩu mới.')).toBeInTheDocument();
+    const banner = screen.getByRole('status');
+    expect(banner).toHaveTextContent('Đổi mật khẩu thành công. Vui lòng đăng nhập bằng mật khẩu mới.');
+    expect(banner.className).toContain('bg-emerald-50');
+  });
+
+  it('toggles password visibility via the eye icon button', async () => {
+    const user = userEvent.setup();
+    renderLoginPage();
+
+    const passwordInput = getPasswordInput();
+    expect(passwordInput).toHaveAttribute('type', 'password');
+
+    await user.click(screen.getByRole('button', { name: 'Hiện mật khẩu' }));
+    expect(passwordInput).toHaveAttribute('type', 'text');
+
+    await user.click(screen.getByRole('button', { name: 'Ẩn mật khẩu' }));
+    expect(passwordInput).toHaveAttribute('type', 'password');
   });
 
   it('should handle resend verification email', async () => {

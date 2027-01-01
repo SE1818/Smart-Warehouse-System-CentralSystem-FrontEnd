@@ -77,7 +77,7 @@ export const KdsTrayDispatchConsole: React.FC<{ ctrl: StaffKdsController }> = ({
   return (
     <>
       {/* Card 4: Tray Dispatch Console */}
-      <div className="bg-white rounded-[10px] border border-slate-200 p-3.5 space-y-2.5">
+      <div className="bg-white rounded-xl border border-slate-200 p-3.5 space-y-2.5">
         <h3 className="text-sm font-bold text-slate-900">
           Chọn bàn cho từng khay
         </h3>
@@ -416,7 +416,7 @@ export const KdsTrayDispatchConsole: React.FC<{ ctrl: StaffKdsController }> = ({
       {/* Card 5: Robot Dispatch Box */}
       <div
         ref={dispatchRobotSectionRef}
-        className={`bg-white rounded-[10px] border border-slate-200 p-3.5 space-y-2.5 transition-all duration-200 ${
+        className={`bg-white rounded-xl border border-slate-200 p-3.5 space-y-2.5 transition-all duration-200 ${
           highlightedPanel === "dispatch" ? "ring-2 ring-[#0062FF] ring-offset-2" : ""
         }`}
       >

@@ -37,7 +37,7 @@ export const TechnicalSettingsTab: React.FC<{ ctrl: AdminTechnicalController }> 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
                 {/* Left Column (7 cols): Navigation Parameters + Operational Controls */}
                 <div className="lg:col-span-7 space-y-3.5">
-                  <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
+                  <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
                       <div>
                         <h3 className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-2">
@@ -120,7 +120,7 @@ export const TechnicalSettingsTab: React.FC<{ ctrl: AdminTechnicalController }> 
                   </div>
 
                   {/* Operational Controls Card */}
-                  <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
+                  <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
                     <div className="pb-2 border-b border-slate-100">
                       <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
                         <Zap className="w-4 h-4 text-amber-500" />
@@ -206,7 +206,7 @@ export const TechnicalSettingsTab: React.FC<{ ctrl: AdminTechnicalController }> 
 
                 {/* Right Column (5 cols): Live Infrastructure Diagnostics + Quick Maintenance Access */}
                 <div className="lg:col-span-5 space-y-3.5">
-                  <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
+                  <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
                     <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                       <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
                         <Radio className="w-4 h-4 text-emerald-600" />
@@ -257,7 +257,7 @@ export const TechnicalSettingsTab: React.FC<{ ctrl: AdminTechnicalController }> 
                   </div>
 
                   {/* Quick Maintenance Mode Access */}
-                  <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-2.5">
+                  <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-2.5">
                     <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                       <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
                         <Wrench className="w-4 h-4 text-amber-600" />
@@ -328,7 +328,7 @@ export const TechnicalSettingsTab: React.FC<{ ctrl: AdminTechnicalController }> 
                     : null;
 
                   return (
-                    <div className="lg:col-span-12 bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3">
+                    <div className="lg:col-span-12 bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-sm space-y-3">
                       <div className="space-y-1">
                         <h3 className="text-sm sm:text-base font-bold text-slate-900">
                           Tham Số Vận Hành &amp; An Toàn AMR

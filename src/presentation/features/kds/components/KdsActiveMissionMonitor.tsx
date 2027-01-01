@@ -70,7 +70,7 @@ export const KdsActiveMissionMonitor: React.FC<{ ctrl: StaffKdsController }> = (
   };
 
   return (
-    <div className="bg-white text-slate-900 rounded-[10px] p-3.5 border border-slate-300 space-y-3">
+    <div className="bg-white text-slate-900 rounded-xl p-3.5 border border-slate-300 space-y-3">
       {/* Header */}
       <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-100">
         <div className="min-w-0">

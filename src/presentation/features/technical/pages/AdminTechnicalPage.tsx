@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Info } from 'lucide-react';
 import { useAdminTechnicalController } from '@/application/technical/useAdminTechnicalController';
 import { RobotMonitorPage } from './RobotMonitorPage';
 import { LocalSqliteSyncCard } from '../components/LocalSqliteSyncCard';
@@ -32,7 +32,13 @@ export const AdminTechnicalPage: React.FC = () => {
                   : 'bg-blue-600 text-white border-blue-500'
             }`}
           >
-            <CheckCircle2 className="w-4 h-4 shrink-0 text-white" />
+            {ctrl.toastMessage.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-white" />
+            ) : ctrl.toastMessage.type === 'warning' ? (
+              <AlertTriangle className="w-4 h-4 shrink-0 text-white" />
+            ) : (
+              <Info className="w-4 h-4 shrink-0 text-white" />
+            )}
             <span>{ctrl.toastMessage.text}</span>
           </div>
         </div>
@@ -45,18 +51,18 @@ export const AdminTechnicalPage: React.FC = () => {
         <TechnicalTopHeader ctrl={ctrl} />
 
         {/* MAIN VIEW CONTENT CONTAINER */}
-        <main className="flex-1 overflow-y-auto bg-transparent p-3 sm:p-4">
-          <div className="max-w-[1920px] mx-auto w-full">
+        <main className="flex-1 min-h-0 flex flex-col overflow-y-auto bg-transparent p-3 sm:p-4">
+          <div className="max-w-[1920px] mx-auto w-full flex-1 min-h-0 flex flex-col">
             {ctrl.activeSubTab === 'dashboard' && <TechnicalDashboardTab ctrl={ctrl} />}
             {ctrl.activeSubTab === 'robots' && <TechnicalRobotsTab ctrl={ctrl} />}
             {ctrl.activeSubTab === 'missions' && <TechnicalMissionsTab ctrl={ctrl} />}
             {ctrl.activeSubTab === 'monitor' && (
-              <div className="space-y-4">
+              <div className="flex-1 min-h-0 flex flex-col space-y-4">
                 <RobotMonitorPage embedded />
               </div>
             )}
             {ctrl.activeSubTab === 'edge-logs' && (
-              <div className="space-y-4">
+              <div className="flex-1 min-h-0 flex flex-col space-y-4">
                 <EdgeRobotLogsPanel robots={ctrl.rawRobots} tenantSlug={ctrl.tenantSlug || undefined} />
               </div>
             )}
@@ -77,7 +83,7 @@ export const AdminTechnicalPage: React.FC = () => {
             )}
             {ctrl.activeSubTab === 'settings' && <TechnicalSettingsTab ctrl={ctrl} />}
             {ctrl.activeSubTab === 'sqlite-sync' && (
-              <div className="space-y-4">
+              <div className="flex-1 min-h-0 flex flex-col space-y-4">
                 <LocalSqliteSyncCard
                   liveSummary={{
                     robotsCount: ctrl.amrNodes.length,
