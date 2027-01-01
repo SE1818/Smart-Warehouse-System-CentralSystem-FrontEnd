@@ -141,7 +141,7 @@ export const LocalSqliteSyncCard: React.FC<LocalSqliteSyncCardProps> = ({
       : 0;
 
   return (
-    <div className={`lg:h-[calc(100vh-88px)] min-h-[480px] flex flex-col gap-3 ${className}`}>
+    <div className={`flex-1 min-h-[480px] lg:min-h-0 flex flex-col gap-3 ${className}`}>
       <div className="shrink-0 bg-slate-900 border border-slate-800 rounded-2xl p-4 text-slate-100 shadow-xl dark-scrollbar">
         {/* Top Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-800">

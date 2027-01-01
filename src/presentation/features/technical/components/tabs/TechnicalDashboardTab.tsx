@@ -40,7 +40,7 @@ export const TechnicalDashboardTab: React.FC<{ ctrl: AdminTechnicalController }>
                 {/* TOP ROW: 2D Floor Map & Recent Alerts / Mission Queue */}
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
                   {/* 2D Real-Time AMR Locations Floorplan Map (8 COLS) */}
-                  <div className="lg:col-span-8 bg-white border border-slate-200 rounded-[10px] overflow-hidden flex flex-col relative">
+                  <div className="lg:col-span-8 bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col relative">
                     {/* Header Bar */}
                     <div className="px-3.5 py-2.5 bg-white border-b border-slate-200 flex items-center justify-between text-xs">
                       <span className="font-semibold text-[13px] text-slate-900 flex items-center gap-2">
@@ -73,7 +73,7 @@ export const TechnicalDashboardTab: React.FC<{ ctrl: AdminTechnicalController }>
 
                       {/* Interactive Selected AMR Telemetry Popover Modal */}
                       {selectedAmr && (
-                        <div className="absolute top-14 sm:top-16 right-2 sm:right-4 bg-slate-900 text-white border border-slate-700 rounded-[10px] p-3.5 shadow-lg w-72 max-w-[calc(100%-1rem)] space-y-3 text-xs z-30">
+                        <div className="absolute top-14 sm:top-16 right-2 sm:right-4 bg-slate-900 text-white border border-slate-700 rounded-xl p-3.5 shadow-lg w-72 max-w-[calc(100%-1rem)] space-y-3 text-xs z-30">
                           <div className="flex items-center justify-between pb-2 border-b border-slate-800">
                             <div className="flex items-center gap-2">
                               <span className="font-bold text-slate-100 font-mono text-xs">{selectedAmr.id}</span>
@@ -166,7 +166,7 @@ export const TechnicalDashboardTab: React.FC<{ ctrl: AdminTechnicalController }>
                   {/* RIGHT COLUMN: Recent Alerts & Mission Queue (4 COLS) */}
                   <div className="lg:col-span-4 flex flex-col gap-4">
                     {/* Recent Alerts (Paginated) */}
-                    <div className="bg-white border border-slate-200 rounded-[10px] p-3.5 flex flex-col">
+                    <div className="bg-white border border-slate-200 rounded-xl p-3.5 flex flex-col">
                       <div className="flex items-center justify-between pb-2.5 border-b border-slate-100 mb-2.5">
                         <div className="flex items-center gap-2">
                           <ShieldAlert className="w-4 h-4 text-slate-500" />
@@ -248,7 +248,7 @@ export const TechnicalDashboardTab: React.FC<{ ctrl: AdminTechnicalController }>
                     </div>
 
                     {/* Mission Queue (Paginated) */}
-                    <div className="bg-white border border-slate-200 rounded-[10px] p-3.5 flex flex-col">
+                    <div className="bg-white border border-slate-200 rounded-xl p-3.5 flex flex-col">
                       <div className="flex items-center justify-between pb-2.5 border-b border-slate-100 mb-2.5 shrink-0">
                         <div className="flex items-center gap-2">
                           <Clock className="w-4 h-4 text-slate-500" />
@@ -369,7 +369,7 @@ export const TechnicalDashboardTab: React.FC<{ ctrl: AdminTechnicalController }>
                 </div>
 
                 {/* MIDDLE ROW: Fleet Status Summary & Battery Levels */}
-                <div className="bg-white border border-slate-200 rounded-[10px] p-4">
+                <div className="bg-white border border-slate-200 rounded-xl p-4">
                   <div className="mb-3 flex items-center justify-between">
                     <h3 className="text-[13px] font-semibold text-slate-900 flex items-center gap-2">
                       <Activity className="w-4 h-4 text-slate-500" />
@@ -510,7 +510,7 @@ export const TechnicalDashboardTab: React.FC<{ ctrl: AdminTechnicalController }>
                 {/* BOTTOM ROW: Telemetry Charts */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
                   {/* Average Mission Completion Time (Last 24h) */}
-                  <div className="bg-white border border-slate-200 rounded-[10px] p-4 flex flex-col">
+                  <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col">
                     <div className="flex items-center justify-between pb-2.5 border-b border-slate-100 mb-3">
                       <h4 className="text-[13px] font-semibold text-slate-900 flex items-center gap-2">
                         <TrendingUp className="w-4 h-4 text-slate-500" />
@@ -585,7 +585,7 @@ export const TechnicalDashboardTab: React.FC<{ ctrl: AdminTechnicalController }>
                   </div>
 
                   {/* Robot Utilization (%) */}
-                  <div className="bg-white border border-slate-200 rounded-[10px] p-4 flex flex-col">
+                  <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col">
                     <div className="flex items-center justify-between pb-2.5 border-b border-slate-100 mb-3">
                       <h4 className="text-[13px] font-semibold text-slate-900 flex items-center gap-2">
                         <BarChart3 className="w-4 h-4 text-slate-500" />

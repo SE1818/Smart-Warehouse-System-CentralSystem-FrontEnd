@@ -1,5 +1,6 @@
 import React from 'react';
 import { Activity, Clock, RefreshCw, TrendingUp, BarChart3, MapPin, Bot, Navigation, Battery } from 'lucide-react';
+import { getRobotStatusBadgeClass } from '@/presentation/components/common/robotStatusStyles';
 import type { AdminTechnicalController } from '@/application/technical/useAdminTechnicalController';
 
 export const TechnicalAnalyticsTab: React.FC<{ ctrl: AdminTechnicalController }> = ({ ctrl }) => {
@@ -22,10 +23,10 @@ export const TechnicalAnalyticsTab: React.FC<{ ctrl: AdminTechnicalController }>
   } = ctrl;
   return (
     <>
-              <div className="lg:h-[calc(100vh-88px)] min-h-[480px] flex flex-col gap-3">
+              <div className="flex-1 min-h-[480px] lg:min-h-0 flex flex-col gap-3">
                 {/* Row 1: 4 Real-Data KPI Cards */}
                 <div className="shrink-0 grid grid-cols-2 xl:grid-cols-4 gap-3">
-                  <div className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm flex items-start justify-between gap-2.5">
+                  <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm flex items-start justify-between gap-2.5">
                     <div className="space-y-0.5 min-w-0">
                       <span className="text-[11px] font-bold text-slate-500 uppercase font-mono block truncate">Tổng Nhiệm Vụ Hôm Nay</span>
                       <div className="text-xl sm:text-2xl font-black font-mono text-slate-900 tabular-nums">
@@ -40,7 +41,7 @@ export const TechnicalAnalyticsTab: React.FC<{ ctrl: AdminTechnicalController }>
                     </div>
                   </div>
 
-                  <div className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm flex items-start justify-between gap-2.5">
+                  <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm flex items-start justify-between gap-2.5">
                     <div className="space-y-0.5 min-w-0">
                       <span className="text-[11px] font-bold text-slate-500 uppercase font-mono block truncate">Thời Gian Hoàn Thành TB</span>
                       <div className="text-xl sm:text-2xl font-black font-mono text-cyan-700 tabular-nums">
@@ -55,7 +56,7 @@ export const TechnicalAnalyticsTab: React.FC<{ ctrl: AdminTechnicalController }>
                     </div>
                   </div>
 
-                  <div className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm flex items-start justify-between gap-2.5">
+                  <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm flex items-start justify-between gap-2.5">
                     <div className="space-y-0.5 min-w-0">
                       <span className="text-[11px] font-bold text-slate-500 uppercase font-mono block truncate">Hiệu Suất Khai Thác TB</span>
                       <div className="text-xl sm:text-2xl font-black font-mono text-blue-700 tabular-nums">
@@ -70,7 +71,7 @@ export const TechnicalAnalyticsTab: React.FC<{ ctrl: AdminTechnicalController }>
                     </div>
                   </div>
 
-                  <div className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm flex items-start justify-between gap-2.5">
+                  <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm flex items-start justify-between gap-2.5">
                     <div className="space-y-0.5 min-w-0">
                       <span className="text-[11px] font-bold text-slate-500 uppercase font-mono block truncate">Pin Li-ion 18650 4S Trung Bình</span>
                       <div className={`text-xl sm:text-2xl font-black font-mono tabular-nums ${fleetTelemetrySummary.avgBattery !== null && fleetTelemetrySummary.avgBattery < 30 ? 'text-rose-600' : fleetTelemetrySummary.avgBattery !== null ? 'text-emerald-600' : 'text-slate-400'}`}>
@@ -90,7 +91,7 @@ export const TechnicalAnalyticsTab: React.FC<{ ctrl: AdminTechnicalController }>
                 <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3.5">
                   {/* Left 7 cols: 24h Chart + AMR Utilization Table */}
                   <div className="lg:col-span-7 flex flex-col gap-3 min-h-0">
-                    <div className="shrink-0 bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm flex flex-col gap-2">
+                    <div className="shrink-0 bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm flex flex-col gap-2">
                       <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                         <div>
                           <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
@@ -168,7 +169,7 @@ export const TechnicalAnalyticsTab: React.FC<{ ctrl: AdminTechnicalController }>
                       </div>
                     </div>
 
-                    <div className="flex-1 min-h-0 bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm flex flex-col gap-2">
+                    <div className="flex-1 min-h-0 bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm flex flex-col gap-2">
                       <div className="shrink-0 flex items-center justify-between pb-2 border-b border-slate-100">
                         <div>
                           <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
@@ -213,15 +214,7 @@ export const TechnicalAnalyticsTab: React.FC<{ ctrl: AdminTechnicalController }>
                                     {r.id} <span className="text-slate-500 font-sans font-medium">({r.name})</span>
                                   </td>
                                   <td className="py-1.5 px-2 whitespace-nowrap">
-                                    <span className={`px-2 py-0.5 rounded-full font-mono text-[11px] font-bold ${
-                                      r.status === 'Moving' || r.status === 'Active'
-                                        ? 'bg-blue-100 text-blue-800'
-                                        : r.status === 'SwappingBattery'
-                                        ? 'bg-indigo-100 text-indigo-800'
-                                        : r.status === 'Maintenance'
-                                        ? 'bg-amber-100 text-amber-800'
-                                        : 'bg-slate-100 text-slate-700'
-                                    }`}>
+                                    <span className={`px-2 py-0.5 rounded-full font-mono text-[11px] font-bold border ${getRobotStatusBadgeClass(r.status)}`}>
                                       {r.status}
                                     </span>
                                   </td>
@@ -250,7 +243,7 @@ export const TechnicalAnalyticsTab: React.FC<{ ctrl: AdminTechnicalController }>
 
                   {/* Right 5 cols: Fleet Status & Battery + Zone Station Coverage */}
                   <div className="lg:col-span-5 flex flex-col gap-3 min-h-0">
-                    <div className="shrink-0 bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm flex flex-col gap-2.5">
+                    <div className="shrink-0 bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm flex flex-col gap-2.5">
                       <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                         <div>
                           <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
@@ -310,7 +303,7 @@ export const TechnicalAnalyticsTab: React.FC<{ ctrl: AdminTechnicalController }>
                       </div>
                     </div>
 
-                    <div className="flex-1 min-h-0 bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm flex flex-col gap-2">
+                    <div className="flex-1 min-h-0 bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm flex flex-col gap-2">
                       <div className="shrink-0 flex items-center justify-between pb-2 border-b border-slate-100">
                         <div>
                           <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">

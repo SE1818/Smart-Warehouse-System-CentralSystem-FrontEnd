@@ -1,6 +1,7 @@
 import React from 'react';
 import { Activity, BatteryCharging, RefreshCw, Wrench, Bot } from 'lucide-react';
 import { Pagination } from '@/presentation/components/common/Pagination';
+import { getRobotStatusBadgeClass } from '@/presentation/components/common/robotStatusStyles';
 import type { AdminTechnicalController } from '@/application/technical/useAdminTechnicalController';
 
 export const TechnicalRobotsTab: React.FC<{ ctrl: AdminTechnicalController }> = ({ ctrl }) => {
@@ -15,9 +16,9 @@ export const TechnicalRobotsTab: React.FC<{ ctrl: AdminTechnicalController }> = 
   } = ctrl;
   return (
     <>
-              <div className="h-[calc(100vh-88px)] min-h-[480px] flex flex-col gap-3">
+              <div className="flex-1 min-h-[480px] lg:min-h-0 flex flex-col gap-3">
                 <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-3">
-                  <div className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm flex items-center justify-between">
+                  <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm flex items-center justify-between">
                     <div>
                       <span className="text-[11px] font-bold text-slate-500 uppercase font-mono">Tổng Thiết Bị AMR</span>
                       <div className="text-2xl font-black text-slate-900 font-mono tabular-nums mt-0.5">{fleetTelemetrySummary.total}</div>
@@ -27,7 +28,7 @@ export const TechnicalRobotsTab: React.FC<{ ctrl: AdminTechnicalController }> = 
                       <Bot className="w-5 h-5" />
                     </div>
                   </div>
-                  <div className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm flex items-center justify-between">
+                  <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm flex items-center justify-between">
                     <div>
                       <span className="text-[11px] font-bold text-slate-500 uppercase font-mono">Đang Vận Hành</span>
                       <div className="text-2xl font-black text-cyan-600 font-mono tabular-nums mt-0.5">{fleetTelemetrySummary.movingOrActive}</div>
@@ -37,7 +38,7 @@ export const TechnicalRobotsTab: React.FC<{ ctrl: AdminTechnicalController }> = 
                       <Activity className="w-5 h-5" />
                     </div>
                   </div>
-                  <div className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm flex items-center justify-between">
+                  <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm flex items-center justify-between">
                     <div>
                       <span className="text-[11px] font-bold text-slate-500 uppercase font-mono">Chế Độ Bảo Trì</span>
                       <div className="text-2xl font-black text-amber-600 font-mono tabular-nums mt-0.5">{fleetTelemetrySummary.maintenance}</div>
@@ -47,7 +48,7 @@ export const TechnicalRobotsTab: React.FC<{ ctrl: AdminTechnicalController }> = 
                       <Wrench className="w-5 h-5" />
                     </div>
                   </div>
-                  <div className="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm flex items-center justify-between">
+                  <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm flex items-center justify-between">
                     <div>
                       <span className="text-[11px] font-bold text-slate-500 uppercase font-mono">Pin TB Đội Xe</span>
                       <div className="text-2xl font-black text-emerald-600 font-mono tabular-nums mt-0.5">
@@ -61,7 +62,7 @@ export const TechnicalRobotsTab: React.FC<{ ctrl: AdminTechnicalController }> = 
                   </div>
                 </div>
 
-              <div className="flex-1 min-h-0 bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-col gap-3">
+              <div className="flex-1 min-h-0 bg-white border border-slate-200 rounded-xl p-4 shadow-xs flex flex-col gap-3">
                 <div className="shrink-0 flex items-center justify-between pb-2.5 border-b border-slate-200">
                   <div>
                     <h3 className="text-sm font-extrabold text-slate-900 tracking-tight">
@@ -106,13 +107,7 @@ export const TechnicalRobotsTab: React.FC<{ ctrl: AdminTechnicalController }> = 
                           <tr key={robot.id} className="hover:bg-slate-50 transition-colors">
                             <td className="py-3 px-3 font-mono font-bold text-blue-700">{robot.id} ({robot.name})</td>
                             <td className="py-3 px-3">
-                              <span className={`px-2 py-0.5 rounded-full font-mono text-[11px] font-bold ${robot.emergencyStopped || robot.status === 'Alert' ? 'bg-rose-100 text-rose-800 border border-rose-300' :
-                                  robot.status === 'Active' ? 'bg-blue-100 text-blue-800' :
-                                  robot.status === 'Moving' ? 'bg-cyan-100 text-cyan-800' :
-                                    robot.status === 'SwappingBattery' ? 'bg-indigo-100 text-indigo-800' :
-                                      robot.status === 'Maintenance' ? 'bg-amber-100 text-amber-800 border border-amber-300' :
-                                        'bg-slate-100 text-slate-700'
-                                }`}>
+                              <span className={`px-2 py-0.5 rounded-full font-mono text-[11px] font-bold border ${getRobotStatusBadgeClass(robot.status, robot.emergencyStopped)}`}>
                                 {robot.emergencyStopped || robot.status === 'Alert'
                                   ? 'Dừng khẩn cấp – Đang khóa an toàn'
                                   : robot.status === 'Maintenance'

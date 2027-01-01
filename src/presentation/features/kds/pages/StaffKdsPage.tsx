@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { CheckCircle2, Clock, Plus } from "lucide-react";
+import { CheckCircle2, Clock, Info, Plus } from "lucide-react";
 import { useStaffKdsController } from "@/application/kds/useStaffKdsController";
 import { KdsSidebar } from "../components/KdsSidebar";
 import { KdsTopHeader } from "../components/KdsTopHeader";
@@ -57,7 +57,11 @@ export const StaffKdsPage: React.FC = () => {
                 : "bg-blue-600 text-white border-blue-500"
             }`}
           >
-            <CheckCircle2 className="w-4 h-4 shrink-0 text-white" />
+            {toast.type === "success" ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-white" />
+            ) : (
+              <Info className="w-4 h-4 shrink-0 text-white" />
+            )}
             <span>{toast.message}</span>
           </div>
         ))}
@@ -80,7 +84,7 @@ export const StaffKdsPage: React.FC = () => {
               <div
                 role="tablist"
                 aria-label="Chế độ cột điều phối"
-                className="grid grid-cols-2 gap-1 p-1 rounded-[10px] bg-slate-100 border border-slate-200"
+                className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200"
               >
                 <button
                   type="button"
@@ -127,7 +131,7 @@ export const StaffKdsPage: React.FC = () => {
                   <>
                     <KdsActiveMissionMonitor ctrl={ctrl} />
                     {ctrl.readyRobotsCount > 0 && (
-                      <div className="bg-white rounded-[10px] border border-slate-200 px-3.5 py-3 flex items-center justify-between gap-2.5">
+                      <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-3 flex items-center justify-between gap-2.5">
                         <div className="min-w-0">
                           <div className="text-xs font-semibold text-slate-900 truncate">
                             Còn {ctrl.readyRobotsCount} robot rảnh
@@ -151,7 +155,7 @@ export const StaffKdsPage: React.FC = () => {
                     )}
                   </>
                 ) : (
-                  <div className="bg-white rounded-[10px] border border-slate-200 p-6 text-center space-y-2.5">
+                  <div className="bg-white rounded-xl border border-slate-200 p-6 text-center space-y-2.5">
                     <Clock className="w-6 h-6 text-slate-400 mx-auto" />
                     <div className="text-sm font-semibold text-slate-900">
                       Chưa có chuyến nào đang giao

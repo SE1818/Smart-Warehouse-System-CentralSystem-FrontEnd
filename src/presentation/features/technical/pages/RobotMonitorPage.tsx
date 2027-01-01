@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useRobotStore } from '@/application/robot/robotStore';
 import { Bot, Wifi, Activity, Battery } from 'lucide-react';
 import { DeleteConfirmModal } from '@/presentation/components/common/DeleteConfirmModal';
+import { getRobotStatusBadgeClass } from '@/presentation/components/common/robotStatusStyles';
 
 interface LogEntry {
   timestamp: string;
@@ -45,21 +46,6 @@ export function RobotMonitorPage({ embedded = false }: RobotMonitorPageProps = {
     consoleEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [logs]);
 
-  const getStatusColor = (status: string) => {
-    switch (status.toLowerCase().replace(/[-_\s]/g, '')) {
-      case 'idle': return 'bg-emerald-50 text-emerald-700 border-emerald-100';
-      case 'moving':
-      case 'delivering': return 'bg-blue-50 text-blue-700 border-blue-100';
-      case 'swappingbattery':
-      case 'lowbatterywaitingswap': return 'bg-amber-50 text-amber-700 border-amber-100';
-      case 'maintenance': return 'bg-amber-50 text-amber-800 border-amber-200';
-      case 'fault':
-      case 'emergencystopped':
-      case 'error': return 'bg-rose-50 text-rose-700 border-rose-100';
-      default: return 'bg-slate-50 text-slate-700 border-slate-200';
-    }
-  };
-
   const getLogTypeColor = (type: LogEntry['type']) => {
     switch (type) {
       case 'success': return 'text-emerald-400';
@@ -73,14 +59,14 @@ export function RobotMonitorPage({ embedded = false }: RobotMonitorPageProps = {
   const readyCount = robots.filter((r) => r.dispatchReady === true).length;
 
   return (
-    <div className={embedded ? 'text-slate-800 font-sans' : 'min-h-screen bg-slate-50 text-slate-800 p-6 md:p-10 font-sans'}>
-      <div className={embedded ? 'w-full lg:h-[calc(100vh-88px)] min-h-[480px] flex flex-col gap-3' : 'max-w-6xl mx-auto space-y-8'}>
+    <div className={embedded ? 'flex-1 min-h-0 flex flex-col text-slate-800 font-sans' : 'min-h-screen bg-slate-50 text-slate-800 p-6 md:p-10 font-sans'}>
+      <div className={embedded ? 'w-full flex-1 min-h-[480px] lg:min-h-0 flex flex-col gap-3' : 'max-w-6xl mx-auto space-y-8'}>
         
         {/* Header */}
         <div
           className={
             embedded
-              ? 'shrink-0 bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5'
+              ? 'shrink-0 bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5'
               : 'flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 pb-6'
           }
         >
@@ -107,7 +93,7 @@ export function RobotMonitorPage({ embedded = false }: RobotMonitorPageProps = {
         {/* Fleet & Session Summary Cards */}
         <div className={embedded ? 'shrink-0 grid grid-cols-1 md:grid-cols-2 gap-3' : 'grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5'}>
           {/* Fleet Online Count */}
-          <div className={embedded ? 'bg-white p-3 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3' : 'bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4'}>
+          <div className={embedded ? 'bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex items-center gap-3' : 'bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4'}>
             <div className={`${embedded ? 'p-2' : 'p-3'} rounded-xl ${
               onlineCount > 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-50 text-slate-400'
             }`}>
@@ -122,7 +108,7 @@ export function RobotMonitorPage({ embedded = false }: RobotMonitorPageProps = {
           </div>
 
           {/* Recorded Telemetry Events */}
-          <div className={embedded ? 'bg-white p-3 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3' : 'bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4'}>
+          <div className={embedded ? 'bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex items-center gap-3' : 'bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4'}>
             <div className={`${embedded ? 'p-2' : 'p-3'} rounded-xl bg-blue-50 text-blue-600`}>
               <Activity className={embedded ? 'w-5 h-5' : 'w-6 h-6'} />
             </div>
@@ -138,7 +124,7 @@ export function RobotMonitorPage({ embedded = false }: RobotMonitorPageProps = {
         {/* Robot List & Command Stream Split */}
         <div className={embedded ? 'flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3' : 'space-y-8'}>
           {/* Robot List */}
-          <div className={embedded ? 'lg:col-span-6 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden p-4 flex flex-col gap-3 min-h-0' : 'bg-white rounded-2xl sm:rounded-3xl border border-slate-200 shadow-sm overflow-hidden p-5 sm:p-6 space-y-4'}>
+          <div className={embedded ? 'lg:col-span-6 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden p-4 flex flex-col gap-3 min-h-0' : 'bg-white rounded-xl sm:rounded-2xl border border-slate-200 shadow-sm overflow-hidden p-5 sm:p-6 space-y-4'}>
             <h2 className={`${embedded ? 'shrink-0 text-sm sm:text-base' : 'text-sm sm:text-base'} font-extrabold text-slate-900 flex items-center gap-2`}>
               <Bot className="w-5 h-5 text-brand-600" />
               <span>Danh Sách Thiết Bị AMR</span>
@@ -146,13 +132,13 @@ export function RobotMonitorPage({ embedded = false }: RobotMonitorPageProps = {
             
             <div className={embedded ? 'flex-1 min-h-0 overflow-y-auto pr-1 grid grid-cols-1 sm:grid-cols-2 gap-3 content-start' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4'}>
               {robots.map(r => (
-                <div key={r.id} className={`border border-slate-200/80 rounded-2xl ${embedded ? 'p-3.5 space-y-2.5' : 'p-4 space-y-3'} shadow-xs hover:border-slate-300 transition-all`}>
+                <div key={r.id} className={`border border-slate-200/80 rounded-xl ${embedded ? 'p-3.5 space-y-2.5' : 'p-4 space-y-3'} shadow-xs hover:border-slate-300 transition-all`}>
                   <div className="flex justify-between items-start">
                     <div>
                       <h3 className="text-sm font-black text-slate-800">{r.name}</h3>
                       <code className="text-xs text-slate-400 font-mono">Mã: {r.id.substring(0, 8)}</code>
                     </div>
-                    <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${getStatusColor(r.status)}`}>
+                    <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${getRobotStatusBadgeClass(r.status, r.emergencyStopped)}`}>
                       {r.status.toUpperCase()}
                     </span>
                   </div>
@@ -209,7 +195,7 @@ export function RobotMonitorPage({ embedded = false }: RobotMonitorPageProps = {
           </div>
 
           {/* Command Log Stream */}
-          <div className={embedded ? 'lg:col-span-6 bg-slate-950 border border-slate-800 rounded-2xl p-4 shadow-xl flex flex-col min-h-[260px] lg:min-h-0 flex-1 dark-scrollbar' : 'bg-slate-950 border border-slate-800 rounded-2xl sm:rounded-3xl p-5 sm:p-6 shadow-xl flex flex-col h-[420px] dark-scrollbar'}>
+          <div className={embedded ? 'lg:col-span-6 bg-slate-950 border border-slate-800 rounded-xl p-4 shadow-xl flex flex-col min-h-[260px] lg:min-h-0 flex-1 dark-scrollbar' : 'bg-slate-950 border border-slate-800 rounded-xl sm:rounded-2xl p-5 sm:p-6 shadow-xl flex flex-col h-[420px] dark-scrollbar'}>
             <div className={`flex justify-between items-center border-b border-slate-800 ${embedded ? 'pb-3' : 'pb-4'} shrink-0`}>
               <h2 className="text-sm font-black text-slate-200 tracking-wide flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
