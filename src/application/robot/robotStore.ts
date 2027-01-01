@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import * as signalR from '@microsoft/signalr';
 import { robotService, normalizeRobotStatus } from '@/infrastructure/api/robotApi';
-import apiClient, { resolveBaseUrl, resolveEdgeBaseUrl, getValidAuthTokenOrRefresh, handleSignalR401, isUnauthorizedError } from '@/infrastructure/http/apiClient';
+import apiClient, { clearApiCache, resolveBaseUrl, resolveEdgeBaseUrl, getValidAuthTokenOrRefresh, handleSignalR401, isUnauthorizedError } from '@/infrastructure/http/apiClient';
 import { sqliteService } from '@/infrastructure/persistence/sqliteService';
 import { edgeSyncService } from '@/infrastructure/persistence/edgeSyncService';
 import type { Robot } from '@/domain/entities/robot';
@@ -212,6 +212,16 @@ export const useRobotStore = create<RobotState>((set, get) => {
           }
         })
         .build();
+
+      const handleFleetListChanged = () => {
+        clearApiCache('/robots');
+        clearApiCache('/fleet');
+        clearApiCache('/tenant/fleet');
+        void get().fetchRobots();
+      };
+
+      connection.on('RobotsListUpdated', handleFleetListChanged);
+      connection.on('TenantFleetUpdated', handleFleetListChanged);
 
       connection.on('ReceiveRobotLocation', (updatedRobot: any) => {
         set((state) => {
